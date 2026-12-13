@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* The portal is light-only (S@H brand). shadcn components carry `dark:` classes; this keeps them from reacting to the
+   visitor's operating-system setting. Nothing ever adds the `dark` class. */
+@custom-variant dark (&:is(.dark *));
+
+/*
+  S@H brand (CLAUDE.md): ink #34503F · teal #4F6F5D · sage #769382 · light sage #C0C3B9 · beige #E9DEC8 · paper #F3EFE3
+  · heart red #D93A48 (accents and warnings only). Where a brand colour is too pale to read, the value below is a
+  darker step of it, and the comment says which – body text is at least 4.5:1 and form borders at least 3:1 on paper.
+*/
+:root {
+  --radius: 0.5rem;
+
+  --background: #f3efe3; /* paper */
+  --foreground: #34503f; /* ink */
+
+  --card: #fcfbf7; /* paper, lighter, so cards lift off the page */
+  --card-foreground: #34503f;
+  --popover: #fcfbf7;
+  --popover-foreground: #34503f;
+
+  --primary: #4f6f5d; /* teal */
+  --primary-foreground: #ffffff;
+  --secondary: #e9dec8; /* beige */
+  --secondary-foreground: #34503f;
+
+  --muted: #ece7d8;
+  --muted-foreground: #46604f; /* teal, one step darker for small text */
+  --accent: #e9dec8; /* beige */
+  --accent-foreground: #34503f;
+
+  /* heart red, a step darker – warnings and destructive actions only. #d93a48 itself is only 3.9:1 as small error text
+     on paper (3.4:1 on beige); this step is 4.6:1 or better on paper, card, muted and beige, and 6.2:1 under white button
+     text. The logo's heart keeps the exact brand red (brand-mark.tsx). */
+  --destructive: #b52c39;
+
+  --border: #c0c3b9; /* light sage */
+  --input: #6f8c7a; /* sage, one step darker so form fields meet 3:1 */
+  --ring: #4f6f5d;
+
+  /* Chart series, always used in this order. The brand's own greens sit too close together for colour-blind readers to
+     tell apart, so these are brand-toned hues checked for that (and for 3:1 against the card colour). A fourth series
+     needs a fourth colour checked the same way. Heart red stays out of charts. */
+  --chart-1: #2b7a52; /* green */
+  --chart-2: #bf8532; /* ochre */
+  --chart-3: #8e5b99; /* plum */
+
+  --sidebar: #34503f; /* ink */
+  --sidebar-foreground: #f3efe3;
+  --sidebar-primary: #f3efe3;
+  --sidebar-primary-foreground: #34503f;
+  --sidebar-accent: #4f6f5d;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #4f6f5d;
+  --sidebar-ring: #c0c3b9;
+}
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    /* Full teal, not half: a browser focus outline at 50% is only 2:1 against paper (3:1 is the least). */
+    @apply border-border outline-ring;
+  }
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
