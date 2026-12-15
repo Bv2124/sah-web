@@ -537,3 +537,27 @@ export interface RegionItem {
   createdAt: string;
   updatedAt: string;
 }
+
+// ─── A person's availability (GET /api/availability/people/:id, docs/API.md "Scheduling…") ───
+
+/** One day of the usual week. weekday: 0 = Sunday … 6 = Saturday. endTime can be "24:00" (midnight at the end of the day). */
+export interface AvailabilityDay {
+  weekday: number;
+  isOff: boolean;
+  startTime: string;
+  endTime: string;
+}
+
+export interface TimeOffItem {
+  id: string;
+  startAt: string;
+  endAt: string;
+  note: string | null;
+}
+
+export interface Availability {
+  /** False until a week is saved: then the person can be given work at any time. */
+  weeklySet: boolean;
+  weekly: AvailabilityDay[];
+  timeOff: TimeOffItem[];
+}

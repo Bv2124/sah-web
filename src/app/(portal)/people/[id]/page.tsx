@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AccountStatus } from "@/features/people/components/account-status";
 import { EditProfileForm } from "@/features/people/components/edit-profile-form";
+import { AvailabilitySection } from "@/features/availability/components/availability-section";
 import { PromotionCard } from "@/features/people/components/promotion-card";
 import { canChangeRole, canEditPerson, canSwitchOff } from "@/features/people/permissions";
 import { PEOPLE_TABS } from "@/features/people/query";
@@ -116,7 +117,12 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           </Card>
         </div>
 
-        {person.role === "TRAINEE" ? <TraineeSections person={person} /> : null}
+        {person.role === "TRAINEE" || person.role === "TECHNICIAN" ? (
+          <div className="space-y-6">
+            {person.role === "TRAINEE" ? <TraineeSections person={person} /> : null}
+            {person.isActive ? <AvailabilitySection personId={person.id} personName={person.name} /> : null}
+          </div>
+        ) : null}
       </div>
     </>
   );
