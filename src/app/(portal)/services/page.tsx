@@ -10,7 +10,7 @@ import { LinkTabs } from "@/components/common/link-tabs";
 import { PageHeader } from "@/components/common/page-header";
 import { TableSkeleton } from "@/components/common/table-skeleton";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SahLoader } from "@/components/common/sah-loader";
 import { DownloadMenu } from "@/features/downloads/components/download-menu";
 import { ServicesFilters } from "@/features/services/components/services-filters";
 import { ServicesTable } from "@/features/services/components/services-table";
@@ -61,7 +61,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
           current: tab.key === query.tab,
         }))}
       />
-      <Suspense fallback={<Skeleton className="mb-4 h-16 w-full" />}>
+      <Suspense fallback={<SahLoader size={48} label="Loading the filters…" showLabel={false} className="mb-4 h-16" />}>
         <ServicesFilters query={query} regions={meta.regions} />
       </Suspense>
       <Suspense key={JSON.stringify(query)} fallback={<TableSkeleton label="Loading services" />}>

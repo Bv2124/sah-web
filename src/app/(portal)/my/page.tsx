@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { paymentStatusTone, serviceStatusTone, toneFor } from "@/components/common/status-tones";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiGet } from "@/lib/api";
 import { isApiError } from "@/lib/api-error";
 import { formatRange, formatRupees } from "@/lib/format";
@@ -83,6 +83,7 @@ async function Results({ user, scope, cursor }: { user: User; scope: "upcoming" 
     <>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <Table>
+          <TableCaption className="sr-only">My services</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>Service</TableHead>
@@ -114,7 +115,7 @@ async function Results({ user, scope, cursor }: { user: User; scope: "upcoming" 
                 <TableCell>{isClient ? (service.primary?.name ?? "Not assigned yet") : service.client.name}</TableCell>
                 {isClient ? (
                   <TableCell>
-                    <div>{formatRupees(service.amountPaise)}</div>
+                    {service.amountPaise !== null ? <div>{formatRupees(service.amountPaise)}</div> : null}
                     {service.paymentStatus ? (
                       <StatusBadge
                         label={labelOf(meta.paymentStatuses, service.paymentStatus)}

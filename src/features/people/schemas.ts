@@ -29,14 +29,18 @@ export type ProfileValues = z.infer<typeof profileSchema>;
 
 export const idSchema = z.string().min(1).max(64);
 
-/** What a server action may send to PATCH /users/:id. */
+/**
+ * What a server action may send to PATCH /users/:id. The role is limited to the form's own list (EDITABLE_ROLES): the
+ * API already allows only an administrator to change roles; this keeps a crafted call from even asking for ADMIN or
+ * TECHNICIAN (technicians only come from promotion).
+ */
 export const updateInputSchema = z
   .object({
     name: name.optional(),
     phone: phone.optional(),
     regionId: regionId.nullable().optional(),
     isActive: z.boolean().optional(),
-    role: z.enum(["CLIENT", "TRAINEE", "COORDINATOR", "TECHNICIAN", "ADMIN"]).optional(),
+    role: z.enum(EDITABLE_ROLES).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, "Change at least one thing.");
 export type UpdateInput = z.infer<typeof updateInputSchema>;

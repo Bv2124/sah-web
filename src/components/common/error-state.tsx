@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { TriangleAlert } from "lucide-react";
+import { Illustration } from "@/components/brand/illustration";
 import { RetryButton } from "./retry-button";
 
 /**
@@ -16,10 +16,10 @@ export function ErrorState({
   action?: ReactNode;
 }) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-destructive/40 bg-card px-6 py-12 text-center">
-      <TriangleAlert aria-hidden className="size-8 text-destructive" />
+    <div role="alert" className="flex flex-col items-center gap-4 rounded-xl border border-destructive/40 bg-card px-6 py-10 text-center">
+      <Illustration name="toolbox" size={150} />
       <div className="space-y-1">
-        <p className="font-medium">{title}</p>
+        <p className="font-serif text-lg font-semibold">{title}</p>
         <p className="max-w-sm text-sm text-muted-foreground">{message}</p>
       </div>
       {action}

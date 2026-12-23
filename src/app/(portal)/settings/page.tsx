@@ -19,29 +19,39 @@ import { parseRegionsQuery, type RegionsQuery } from "@/features/regions/query";
 import { CoordinatorFilters } from "@/features/settings/components/coordinator-filters";
 import { CoordinatorsList } from "@/features/settings/components/coordinators-list";
 import { HolidaysManager } from "@/features/settings/components/holidays-manager";
+import { PricingForm, PricingSummary } from "@/features/settings/components/pricing-form";
 import { SchedulingForm } from "@/features/settings/components/scheduling-form";
-import { SETTINGS_PATH, SETTINGS_TABS, parseSettingsQuery, settingsHref } from "@/features/settings/query";
+import { SETTINGS_PATH, parseSettingsQuery, settingsHref, settingsTabsFor } from "@/features/settings/query";
 import { apiGet } from "@/lib/api";
 import { isApiError } from "@/lib/api-error";
 import { getMeta } from "@/lib/meta";
-import { requireAdmin } from "@/lib/session";
-import type { Holiday, Page, SchedulingSettings } from "@/types/api";
+import { isAdmin } from "@/lib/roles";
+import { requireStaff } from "@/lib/session";
+import { labelOf } from "@/lib/labels";
+import type { Holiday, Page, PricingSettings, SchedulingSettings } from "@/types/api";
 
 export const metadata: Metadata = { title: "Settings" };
 
 const failed = (error: unknown) => <ErrorState message={isApiError(error) ? error.message : "Something went wrong. Please try again."} />;
 
-/** Administrators only. One section at a time, chosen by ?tab= (Regions when there is none). */
+/**
+ * Administrators change everything here. Coordinators get the same page with only the Pricing section, to read.
+ * One section at a time, chosen by ?tab= (Regions when there is none).
+ */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const viewer = await requireAdmin();
+  const viewer = await requireStaff();
   const params = await searchParams;
-  const { tab, adding } = parseSettingsQuery(params);
+  const { tab, adding } = parseSettingsQuery(params, viewer.role);
 
   return (
     <>
       <PageHeader
         title="Settings"
-        description="Regions, coordinators, and the rules for who can be given a service, and when."
+        description={
+          isAdmin(viewer.role)
+            ? "Regions, coordinators, the rules for who can be given a service and when, and the prices."
+            : "The prices clients are quoted. Only an administrator can change them."
+        }
         actions={
           tab === "regions" ? (
             <DownloadMenu list="regions" />
@@ -61,11 +71,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       />
       <LinkTabs
         label="Settings sections"
-        tabs={SETTINGS_TABS.map((item) => ({ label: item.label, href: settingsHref(item.key), current: item.key === tab }))}
+        tabs={settingsTabsFor(viewer.role).map((item) => ({ label: item.label, href: settingsHref(item.key), current: item.key === tab }))}
       />
       {tab === "regions" ? <RegionsSection query={parseRegionsQuery(params)} /> : null}
       {tab === "coordinators" ? <CoordinatorsSection query={parsePeopleQuery({ ...params, tab: "coordinators" }, viewer.role)} adding={adding} /> : null}
       {tab === "scheduling" ? <SchedulingSection /> : null}
+      {tab === "pricing" ? <PricingSection canEdit={isAdmin(viewer.role)} /> : null}
       {tab === "holidays" ? <HolidaysSection /> : null}
     </>
   );
@@ -139,6 +150,30 @@ async function SchedulingSection() {
       <CardContent>
         <SchedulingForm settings={settings} />
       </CardContent>
+    </Card>
+  );
+}
+
+async function PricingSection({ canEdit }: { canEdit: boolean }) {
+  let settings: PricingSettings;
+  let meta: Awaited<ReturnType<typeof getMeta>>;
+  try {
+    [settings, meta] = await Promise.all([apiGet<PricingSettings>("/settings/pricing"), getMeta()]);
+  } catch (error) {
+    unstable_rethrow(error);
+    return failed(error);
+  }
+  const kinds = Object.keys(settings.hourlyRatePaise).map((type) => ({ type, label: labelOf(meta.serviceTypes, type) }));
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Prices</CardTitle>
+        <CardDescription>
+          What a client pays for an hour of each kind of service, what an overnight visit costs on top, and the share that goes to the technician.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>{canEdit ? <PricingForm settings={settings} kinds={kinds} /> : <PricingSummary settings={settings} kinds={kinds} />}</CardContent>
     </Card>
   );
 }

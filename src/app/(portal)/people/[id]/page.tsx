@@ -17,6 +17,7 @@ import { apiGet } from "@/lib/api";
 import { isApiError } from "@/lib/api-error";
 import { formatDateTimeLong } from "@/lib/format";
 import { labelOf } from "@/lib/labels";
+import { collectPages } from "@/lib/paging";
 import { getMeta } from "@/lib/meta";
 import { requireStaff } from "@/lib/session";
 import { withParams } from "@/lib/url";
@@ -150,7 +151,8 @@ async function TraineeSections({ person }: { person: UserItem }) {
   const [status, training, modules] = await Promise.allSettled([
     apiGet<PromotionStatus>(`/users/${encoded}/promotion-status`),
     apiGet<Page<TrainingItem>>(`/users/${encoded}/training`, { limit: TRAINING_LIMIT }),
-    apiGet<Page<TrainingModule>>("/training/modules", { isActive: true, limit: 100 }),
+    // Every switched-on training, page by page – a menu that stopped at 100 would hide the rest.
+    collectPages((cursor) => apiGet<Page<TrainingModule>>("/training/modules", { isActive: true, limit: 100, cursor })),
   ]);
 
   return (
@@ -166,6 +168,7 @@ async function TraineeSections({ person }: { person: UserItem }) {
           items={training.value.items}
           modules={modules.value.items.filter((module) => !training.value.items.some((item) => item.moduleId === module.id))}
           hasMore={training.value.nextCursor !== null}
+          modulesCapped={modules.value.truncated}
           canAssign={person.isActive}
         />
       ) : (

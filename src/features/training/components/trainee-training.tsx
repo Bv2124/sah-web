@@ -1,7 +1,7 @@
 import { EmptyState } from "@/components/common/empty-state";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateTimeLong, formatDuration } from "@/lib/format";
 import type { TrainingItem, TrainingModule } from "@/types/api";
 import { AssignTrainingForm } from "./assign-training-form";
@@ -13,6 +13,7 @@ export function TraineeTraining({
   items,
   modules,
   hasMore,
+  modulesCapped = false,
   canAssign,
 }: {
   traineeId: string;
@@ -20,6 +21,8 @@ export function TraineeTraining({
   /** Switched-on trainings the trainee doesn't have yet. */
   modules: TrainingModule[];
   hasMore: boolean;
+  /** There are more trainings to give than were loaded (the list is read in pages up to a limit). */
+  modulesCapped?: boolean;
   /** An account that is turned off can't be given new trainings. */
   canAssign: boolean;
 }) {
@@ -35,6 +38,7 @@ export function TraineeTraining({
         ) : (
           <div className="overflow-x-auto rounded-lg border">
             <Table>
+              <TableCaption className="sr-only">Trainings, soonest first</TableCaption>
               <TableHeader>
                 <TableRow>
                   <TableHead>Training</TableHead>
@@ -73,6 +77,9 @@ export function TraineeTraining({
           </div>
         )}
         {hasMore ? <p className="text-sm text-muted-foreground">Showing the first {items.length} trainings.</p> : null}
+        {canAssign && modulesCapped ? (
+          <p className="text-sm text-muted-foreground">Showing the first {modules.length} trainings to choose from. Switch off trainings that are no longer used on the Training page to shorten the list.</p>
+        ) : null}
         {canAssign ? (
           <AssignTrainingForm traineeId={traineeId} modules={modules} />
         ) : (

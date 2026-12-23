@@ -1,12 +1,12 @@
 import type { NextConfig } from "next";
+import { securityHeaders } from "./src/lib/security-headers.ts";
 
-/** Headers every response carries. (A strict Content-Security-Policy is a later hardening step – see docs/SECURITY.md.) */
-const securityHeaders = [
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-];
+/** Headers every response carries: HSTS, the Content-Security-Policy (src/lib/security-headers.ts) and the basics. */
+const headers = securityHeaders({
+  socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL,
+  tileUrl: process.env.NEXT_PUBLIC_TILE_URL,
+  isDev: process.env.NODE_ENV !== "production",
+});
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
   // `BUILD_STANDALONE=true npm run build` produces a self-contained server (.next/standalone) for containers.
   output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [{ source: "/:path*", headers }];
   },
   turbopack: {
     rules: {

@@ -1,13 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SahLoader } from "@/components/common/sah-loader";
 
 // Leaflet reads `window` as soon as it is imported, so the maps are loaded in the browser only, with a placeholder of
 // the same size meanwhile (no layout jump). Import maps from here, never from ./leaflet-maps.
 
 const Placeholder = ({ tall = false }: { tall?: boolean }) => (
-  <Skeleton className={tall ? "h-80 w-full rounded-lg" : "h-72 w-full rounded-lg"} aria-label="Loading the map" />
+  <div className={tall ? "flex h-80 w-full items-center justify-center rounded-lg border" : "flex h-72 w-full items-center justify-center rounded-lg border"}>
+    <SahLoader size={72} label="Loading the map…" />
+  </div>
 );
 
 /** A map with one pin; with `onPick`, clicking the map moves the pin. */

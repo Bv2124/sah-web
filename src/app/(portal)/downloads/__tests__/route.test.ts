@@ -167,3 +167,51 @@ describe("GET /downloads/<list> files", () => {
     expect((await errorOf(response)).code).toBe("SERVER_ERROR");
   });
 });
+
+describe("GET /downloads/<list> for the browser's own download (delivery=file)", () => {
+  const TOKEN = "abcd1234abcd5678";
+  const handoff = (rest = "") => `?format=pdf&delivery=file&token=${TOKEN}${rest}`;
+  const noteCookie = (response: Response) => response.headers.get("set-cookie") ?? "";
+
+  it("sends the file on untouched and leaves the file name and row counts in a note", async () => {
+    download.mockResolvedValue(new Response("pdf bytes", { status: 200, headers: PDF_HEADERS }));
+    const response = await call("services", handoff());
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("pdf bytes");
+    const cookie = noteCookie(response);
+    expect(cookie).toContain(`sah_dl_${TOKEN}=`);
+    expect(cookie).toContain("Path=/downloads");
+    expect(decodeURIComponent(cookie)).toContain("total=12345");
+    expect(decodeURIComponent(cookie)).toContain("file=sah-services-2026-12-11-1405.pdf");
+  });
+
+  it("answers a refusal with an empty 204 – nothing is saved – and the words in the note", async () => {
+    download.mockRejectedValue(new ApiError(400, "EXPORT_TOO_LARGE", "This list is too big to export. Narrow the filters."));
+    const response = await call("services", handoff());
+    expect(response.status).toBe(204);
+    const cookie = decodeURIComponent(noteCookie(response)).replace(/\+/g, " ");
+    expect(cookie).toContain("status=error");
+    expect(cookie).toContain("http=400");
+    expect(cookie).toContain("message=This list is too big to export. Narrow the filters.");
+  });
+
+  it("does the same for the portal's own refusals (not staff)", async () => {
+    signedIn.mockResolvedValue(person({ role: "CLIENT" }));
+    const response = await call("services", handoff());
+    expect(response.status).toBe(204);
+    expect(decodeURIComponent(noteCookie(response))).toContain("http=403");
+  });
+
+  it("leaves the plain JSON answers alone when there is no token (the share image's fetch)", async () => {
+    download.mockRejectedValue(new ApiError(429, "RATE_LIMITED", "Busy."));
+    const response = await call("services", "?format=pdf");
+    expect(response.status).toBe(429);
+    expect(noteCookie(response)).toBe("");
+  });
+
+  it("ignores a malformed token", async () => {
+    download.mockResolvedValue(new Response("x", { status: 200, headers: PDF_HEADERS }));
+    const response = await call("services", "?format=pdf&delivery=file&token=a;b");
+    expect(noteCookie(response)).toBe("");
+  });
+});

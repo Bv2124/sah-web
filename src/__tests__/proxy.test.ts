@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeJwt, request } from "../../tests/helpers";
-import { proxy } from "../proxy";
+import { config, proxy } from "../proxy";
 
 const signedIn = { sah_at: fakeJwt(600) };
 const lapsed = { sah_at: fakeJwt(-10) };
@@ -17,7 +17,17 @@ const goesTo = (response: Response) => {
 const passes = (response: Response) => response.headers.get("x-middleware-next") === "1";
 
 describe("proxy", () => {
-  it.each(["/login", "/api/health", "/api/session/login", "/api/session/logout", "/api/session/refresh"])(
+  it.each([
+    "/login",
+    "/forgot-password",
+    "/reset-password",
+    "/api/health",
+    "/api/session/login",
+    "/api/session/logout",
+    "/api/session/refresh",
+    "/api/session/forgot-password",
+    "/api/session/reset-password",
+  ])(
     "lets anyone reach %s",
     (path) => {
       expect(passes(proxy(request(path)))).toBe(true);
@@ -71,5 +81,39 @@ describe("proxy", () => {
   it("tells server code which page was asked for, and ignores a value the browser made up", () => {
     const response = proxy(request("/services?scope=past", { cookies: signedIn, headers: { "x-sah-path": "/evil" } }));
     expect(response.headers.get("x-middleware-request-x-sah-path")).toBe("/services?scope=past");
+  });
+
+  it("turns a server action away with a 401 and a note – never a redirect – so the browser can renew the session and retry", async () => {
+    const response = proxy(request("/services/new", { method: "POST", headers: { "next-action": "abc123" } }));
+    expect(response.status).toBe(401);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.cookies.get("sah_action_blocked")?.value).toBe("1");
+    expect(response.cookies.get("sah_action_blocked")?.httpOnly).toBeFalsy(); // the page's script has to read it
+    expect(await response.json()).toMatchObject({ error: { code: "UNAUTHENTICATED" } });
+  });
+
+  it("lets a server action through when the access token is fine", () => {
+    const response = proxy(request("/services/new", { method: "POST", cookies: signedIn, headers: { "next-action": "abc123" } }));
+    expect(passes(response)).toBe(true);
+    expect(response.cookies.get("sah_action_blocked")).toBeUndefined();
+  });
+});
+
+describe("proxy matcher", () => {
+  const source = config.matcher[0]!;
+  // Next compiles the matcher with path-to-regexp; for this pattern a plain anchored RegExp behaves the same.
+  const guarded = (path: string) => new RegExp(`^${source}$`).test(path);
+
+  it("guards pages and API routes, even when the address has a dot in it", () => {
+    for (const path of ["/", "/services", "/services/abc", "/people/ravi.k", "/downloads/services", "/api/session/refresh", "/login"]) {
+      expect(guarded(path), path).toBe(true);
+    }
+  });
+
+  it("skips only Next's assets and static files by extension", () => {
+    for (const path of ["/_next/static/chunks/a.js", "/_next/image", "/favicon.ico", "/globe.svg", "/logo.PNG".toLowerCase(), "/fonts/a.woff2"]) {
+      expect(guarded(path), path).toBe(false);
+    }
   });
 });

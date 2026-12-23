@@ -1,4 +1,4 @@
-import type { AvailablePerson } from "@/types/api";
+import type { AvailablePerson, ServiceStatus } from "@/types/api";
 
 // Who can be picked for a service. The API has the final say (ASSIGNEE_NOT_ELIGIBLE, TECHNICIAN_BUSY) – these only
 // keep the list to people it could accept, and explain the rest.
@@ -11,6 +11,19 @@ export type PickPurpose = "primary" | "co-tech";
  */
 export const availableRoleFor = (purpose: PickPurpose, isSample: boolean): "TECHNICIAN" | "TRAINEE" =>
   purpose === "primary" && !isSample ? "TECHNICIAN" : "TRAINEE";
+
+/** A visit that has begun (running or on hold): changing who leads it is a handover (docs/SPEC.md §5), not a re-assignment. */
+export const isHandoverStatus = (status: ServiceStatus): boolean => status === "IN_PROGRESS" || status === "ON_HOLD";
+
+/**
+ * The time the new person must be free for. A handover needs them from now until the service ends (the API checks the
+ * same), so the list is asked for that – not for the whole original time, which would turn away people who are only
+ * busy earlier today. Once the end time has passed, or if the start is still ahead, the service's own time is used.
+ */
+export function handoverSlot<T extends { startAt: string; endAt: string }>(slot: T, now: Date): T {
+  const from = now.getTime();
+  return from > Date.parse(slot.startAt) && from < Date.parse(slot.endAt) ? { ...slot, startAt: now.toISOString() } : slot;
+}
 
 export interface PickerRow extends AvailablePerson {
   /** Why this person can't be chosen, in words – null when they can. */

@@ -6,24 +6,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiGet } from "@/lib/api";
 import { withParams } from "@/lib/url";
-import type { Page, UserItem } from "@/types/api";
+import type { UserItem } from "@/types/api";
 import { isFiltered, type ServicesQuery } from "../query";
+import { PersonFilter } from "./person-filter";
 
-/** More than any demo or small agency has; beyond it, filter by technician from their profile page instead. */
-const PEOPLE_LIMIT = 100;
-
-type Person = Pick<UserItem, "id" | "name" | "isActive">;
-
-/** Technicians and trainees for the "Technician" filter. If they can't be loaded the filter still works from the address. */
-async function loadPeople(): Promise<{ technicians: Person[]; trainees: Person[] }> {
-  const ask = (role: "TECHNICIAN" | "TRAINEE") => apiGet<Page<UserItem>>("/users", { role, limit: PEOPLE_LIMIT });
-  const [technicians, trainees] = await Promise.allSettled([ask("TECHNICIAN"), ask("TRAINEE")]);
-  const people = (result: PromiseSettledResult<Page<UserItem>>) => {
-    if (result.status === "fulfilled") return result.value.items.map(({ id, name, isActive }) => ({ id, name, isActive }));
-    unstable_rethrow(result.reason); // a trip to the sign-in page must still happen
-    return [];
-  };
-  return { technicians: people(technicians), trainees: people(trainees) };
+/** The name of the person already chosen in the address (for the technician filter). If it can't be read the filter still works from the address. */
+async function chosenPerson(id: string | undefined): Promise<{ id: string; name: string } | null> {
+  if (!id) return null;
+  try {
+    const person = await apiGet<Pick<UserItem, "id" | "name">>(`/users/${encodeURIComponent(id)}`);
+    return { id: person.id, name: person.name };
+  } catch (error) {
+    unstable_rethrow(error); // a trip to the sign-in page must still happen
+    return { id, name: "The chosen person" };
+  }
 }
 
 /**
@@ -31,14 +27,7 @@ async function loadPeople(): Promise<{ technicians: Person[]; trainees: Person[]
  * reload and can be shared) and it works before any JavaScript has loaded. Searching starts again from the first page.
  */
 export async function ServicesFilters({ query, regions }: { query: ServicesQuery; regions: { id: string; name: string }[] }) {
-  const { technicians, trainees } = await loadPeople();
-  const known = [...technicians, ...trainees].some((person) => person.id === query.technician);
-  const option = (person: Person) => (
-    <option key={person.id} value={person.id}>
-      {person.name}
-      {person.isActive ? "" : " (turned off)"}
-    </option>
-  );
+  const technician = await chosenPerson(query.technician);
 
   return (
     <form action="/services" method="get" role="search" className="mb-4 flex flex-wrap items-end gap-3">
@@ -60,12 +49,7 @@ export async function ServicesFilters({ query, regions }: { query: ServicesQuery
       </div>
       <div className="w-48 space-y-1.5">
         <Label htmlFor="services-technician">Technician</Label>
-        <NativeSelect id="services-technician" name="technician" defaultValue={query.technician ?? ""}>
-          <option value="">Anyone</option>
-          {query.technician && !known ? <option value={query.technician}>The chosen person</option> : null}
-          {technicians.length > 0 ? <optgroup label="Technicians">{technicians.map(option)}</optgroup> : null}
-          {trainees.length > 0 ? <optgroup label="Trainees">{trainees.map(option)}</optgroup> : null}
-        </NativeSelect>
+        <PersonFilter name="technician" inputId="services-technician" initial={technician} />
       </div>
       <div className="w-40 space-y-1.5">
         <Label htmlFor="services-sample">Kind</Label>

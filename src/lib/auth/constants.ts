@@ -21,3 +21,12 @@ export const REFRESH_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
 /** Set by the proxy so server code can tell which page a request was for (used when sending someone back after sign-in). */
 export const PATH_HEADER = "x-sah-path";
+
+/**
+ * A server action (a POST with a `Next-Action` header) that reached the proxy with no usable access token never runs:
+ * the proxy turns it away with a 401 and leaves this short-lived, script-readable note (it holds no secret – just "1").
+ * The browser code then knows the action did NOT run, renews the session and sends it once more (lib/action-retry.ts).
+ * The proxy can't renew the session itself: the refresh cookie is only ever sent to /api/session/*.
+ */
+export const ACTION_BLOCKED_COOKIE = "sah_action_blocked";
+export const ACTION_BLOCKED_MAX_AGE_SECONDS = 30;

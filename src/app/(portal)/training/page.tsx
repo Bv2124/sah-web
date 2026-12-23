@@ -8,7 +8,7 @@ import { LinkTabs } from "@/components/common/link-tabs";
 import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DownloadMenu } from "@/features/downloads/components/download-menu";
 import { ModuleFormDialog } from "@/features/training/components/module-form-dialog";
 import { ModuleSwitchButton } from "@/features/training/components/module-switch-button";
@@ -89,6 +89,7 @@ async function Results({ query }: { query: TrainingQuery }) {
     <>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <Table>
+          <TableCaption className="sr-only">Training modules</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>Training</TableHead>

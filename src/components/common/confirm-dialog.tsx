@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/action";
+import { dialogMessage } from "@/lib/form-errors";
 import { useAction } from "@/lib/use-action";
 
 /**
@@ -47,7 +48,9 @@ export function ConfirmDialog({
     setProblem(null);
     const result = await run(action, { success });
     if (result.ok) setOpen(false);
-    else setProblem({ message: result.error.message, ...(result.error.reasons ? { reasons: result.error.reasons } : {}) });
+    // A field message ("Keep at least one administrator switched on.") says more than "Please check the highlighted
+    // details." – a dialog has no fields to highlight, so it is shown instead.
+    else setProblem({ message: dialogMessage(result.error), ...(result.error.reasons ? { reasons: result.error.reasons } : {}) });
   }
 
   return (

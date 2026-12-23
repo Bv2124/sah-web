@@ -25,8 +25,9 @@ describe("fetchSocketToken", () => {
   });
 
   it("gives up with SessionEndedError when the session cannot be renewed", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(reply(401)).mockResolvedValueOnce(reply(401));
-    await expect(fetchSocketToken(fetchMock as unknown as typeof fetch)).rejects.toBeInstanceOf(SessionEndedError);
+    // The refresh is tried twice (the second after a short pause) before the session counts as ended.
+    const fetchMock = vi.fn().mockResolvedValueOnce(reply(401)).mockResolvedValueOnce(reply(401)).mockResolvedValueOnce(reply(401));
+    await expect(fetchSocketToken(fetchMock as unknown as typeof fetch, 0)).rejects.toBeInstanceOf(SessionEndedError);
   });
 
   it("gives up when it is still refused after renewing", async () => {

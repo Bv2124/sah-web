@@ -6,7 +6,7 @@ const session = vi.hoisted(() => ({ requireAdmin: vi.fn() }));
 vi.mock("@/lib/api", () => api);
 vi.mock("@/lib/session", () => session);
 
-import { addHolidayAction, removeHolidayAction, saveSchedulingAction } from "../actions";
+import { addHolidayAction, removeHolidayAction, savePricingAction, saveSchedulingAction } from "../actions";
 import { holidaySchema, schedulingSchema } from "../schemas";
 
 beforeEach(() => {
@@ -53,6 +53,44 @@ describe("saveSchedulingAction", () => {
     api.apiPut.mockRejectedValue(new ApiError(403, "FORBIDDEN", "You don't have permission to do that.", {}));
     const result = await saveSchedulingAction({ minGapMinutes: 60, overnightCooldownMinutes: 60 });
     expect(result).toMatchObject({ ok: false, error: { code: "FORBIDDEN", message: "You don't have permission to do that." } });
+  });
+});
+
+describe("savePricingAction", () => {
+  const body = { hourlyRatePaise: { HOUSEHOLD: 25010, MEAL_PREP: 25000, GARDENING: 30000, ELDER_CARE: 35000, OTHER: 25000 }, overnightMultiplierBp: 15000, techShareBp: 7000 };
+
+  it("sends whole paise and basis points to the API as an administrator", async () => {
+    api.apiPut.mockResolvedValue({ ...body, placeholder: false });
+    const result = await savePricingAction(body);
+    expect(result.ok).toBe(true);
+    expect(api.apiPut).toHaveBeenCalledWith("/settings/pricing", body);
+  });
+
+  it("stops fractions and missing numbers before the API", async () => {
+    for (const bad of [
+      { ...body, overnightMultiplierBp: 1.5 },
+      { ...body, techShareBp: "70" },
+      { ...body, hourlyRatePaise: { HOUSEHOLD: 250.1 } },
+      { ...body, hourlyRatePaise: { HOUSEHOLD: 0 } },
+      { hourlyRatePaise: body.hourlyRatePaise },
+      null,
+    ]) {
+      expect((await savePricingAction(bad)).ok).toBe(false);
+    }
+    expect(api.apiPut).not.toHaveBeenCalled();
+  });
+
+  it("asks for an administrator first", async () => {
+    session.requireAdmin.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(savePricingAction(body)).rejects.toThrow("NEXT_REDIRECT");
+    expect(api.apiPut).not.toHaveBeenCalled();
+  });
+
+  it("passes the API's field messages on under its own names", async () => {
+    api.apiPut.mockRejectedValue(
+      new ApiError(400, "VALIDATION_ERROR", "Please check the highlighted details.", { fields: { "hourlyRatePaise.HOUSEHOLD": "Too high.", techShareBp: "Too low." } }),
+    );
+    expect(await savePricingAction(body)).toMatchObject({ ok: false, error: { fields: { "hourlyRatePaise.HOUSEHOLD": "Too high.", techShareBp: "Too low." } } });
   });
 });
 

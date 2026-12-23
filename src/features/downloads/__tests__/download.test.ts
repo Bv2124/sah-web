@@ -6,6 +6,8 @@ import {
   SESSION_ENDED,
   TOO_MANY,
   UNREACHABLE,
+  HANDOFF_GIVE_UP_MS,
+  downloadFile,
   downloadUrl,
   fileNameFrom,
   problemFor,
@@ -13,7 +15,10 @@ import {
   rowCountsFrom,
   rowsInWords,
   savedInWords,
+  CUT_SHORT,
+  type HandoffBrowser,
 } from "../download";
+import { decodeNote, encodeNote, handoffCookieName, handoffTokenFrom, type HandoffNote } from "../handoff";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -66,6 +71,11 @@ describe("problemFor", () => {
     expect(problem).toBeInstanceOf(DownloadProblem);
     expect(problem.message).toBe(SESSION_ENDED);
     expect(problem.signIn).toBe(true);
+  });
+
+  it("shows the API's friendly words when a list is too big for CSV or Excel", () => {
+    const message = "This list has 2,50,001 rows, more than a CSV download can hold (2,50,000). Narrow it with filters or a shorter date range, then try again.";
+    expect(problemFor(400, { error: { code: "EXPORT_TOO_LARGE", message } }).message).toBe(message);
   });
 
   it("uses the server's own words – a field's first – for 400, 429 and 5xx", () => {
@@ -135,5 +145,111 @@ describe("requestDownload", () => {
   it("turns a refusal into the server's words", async () => {
     stub(async () => Response.json({ error: { code: "FORBIDDEN", message: "Only admins and coordinators can download lists." } }, { status: 403 }));
     await expect(requestDownload("/x", new AbortController().signal)).rejects.toThrow("Only admins and coordinators can download lists.");
+  });
+});
+
+describe("downloadFile (the browser saves the file itself)", () => {
+  /** A browser stand-in: starting the download records the address; `answer` then leaves the route's note in the cookies. */
+  function fakeBrowser(answer: (token: string, url: string) => HandoffNote | null, { answerAfterPolls = 1 }: { answerAfterPolls?: number } = {}) {
+    let cookie = "";
+    let clock = 0;
+    let polls = 0;
+    let started: string | null = null;
+    const calls = { stop: 0, forgotten: [] as string[] };
+    const browser: HandoffBrowser = {
+      start: (url) => {
+        started = url;
+      },
+      stop: () => {
+        calls.stop += 1;
+      },
+      cookies: () => {
+        polls += 1;
+        if (started && polls > answerAfterPolls && cookie === "") {
+          const token = handoffTokenFrom(new URL(started, "http://portal.test").searchParams)!;
+          const note = answer(token, started);
+          if (note) cookie = `other=1; ${handoffCookieName(token)}=${encodeNote(note)}`;
+        }
+        return cookie;
+      },
+      forget: (name) => {
+        calls.forgotten.push(name);
+        cookie = "";
+      },
+      sleep: async (ms) => {
+        clock += ms;
+      },
+      now: () => clock,
+    };
+    return { browser, calls, started: () => started };
+  }
+  const fresh = () => new AbortController().signal;
+
+  it("never reads the file into the page: it only hands the browser the address, with a token", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { browser, started } = fakeBrowser(() => ({ status: "ok", total: 120, included: 120, fileName: "sah-services.pdf" }));
+    await downloadFile("/downloads/services?tab=completed&format=pdf", fresh(), "fallback.pdf", browser);
+    const url = new URL(started()!, "http://portal.test");
+    expect(url.pathname).toBe("/downloads/services");
+    expect(url.searchParams.get("tab")).toBe("completed");
+    expect(url.searchParams.get("delivery")).toBe("file");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reports the file name and row counts the route noted, and clears the note", async () => {
+    const { browser, calls } = fakeBrowser(() => ({ status: "ok", total: 12345, included: 5000, fileName: "sah-services-2026-12-11-1405.pdf" }));
+    const saved = await downloadFile("/downloads/services?format=pdf", fresh(), "fallback.pdf", browser);
+    expect(saved).toEqual({ fileName: "sah-services-2026-12-11-1405.pdf", rows: { total: 12345, included: 5000 } });
+    expect(savedInWords(saved)).toBe("sah-services-2026-12-11-1405.pdf · first 5,000 of 12,345 rows – use CSV or Excel for all");
+    expect(calls.forgotten).toHaveLength(1);
+  });
+
+  it("uses the fallback name when the response named no file, and shows no rows without the header", async () => {
+    const { browser } = fakeBrowser(() => ({ status: "ok", total: null, included: null, fileName: null }));
+    expect(await downloadFile("/downloads/people", fresh(), "sah-people.csv", browser)).toEqual({
+      fileName: "sah-people.csv",
+      rows: { total: null, included: null },
+    });
+  });
+
+  it("shows a refusal in the server's words (too large, rate-limited)", async () => {
+    const tooLarge = fakeBrowser(() => ({ status: "error", http: 400, code: "EXPORT_TOO_LARGE", message: "This list is too big to export. Narrow the filters." }));
+    await expect(downloadFile("/x", fresh(), "x.csv", tooLarge.browser)).rejects.toThrow("This list is too big to export. Narrow the filters.");
+
+    const limited = fakeBrowser(() => ({ status: "error", http: 429, code: "RATE_LIMITED", message: null }));
+    await expect(downloadFile("/x", fresh(), "x.csv", limited.browser)).rejects.toThrow(TOO_MANY);
+  });
+
+  it("offers sign-in when the session has ended", async () => {
+    const { browser } = fakeBrowser(() => ({ status: "error", http: 401, code: "UNAUTHENTICATED", message: "Your session has ended." }));
+    await expect(downloadFile("/x", fresh(), "x.csv", browser)).rejects.toMatchObject({ signIn: true });
+  });
+
+  it("stops the request when cancelled, and gives up after a very long wait", async () => {
+    const controller = new AbortController();
+    const cancelling = fakeBrowser(() => null);
+    const pending = downloadFile("/x", controller.signal, "x.csv", cancelling.browser);
+    controller.abort("cancelled");
+    await expect(pending).rejects.toBeDefined();
+    expect(cancelling.calls.stop).toBe(1);
+
+    const silent = fakeBrowser(() => null);
+    await expect(downloadFile("/x", fresh(), "x.csv", silent.browser)).rejects.toThrow(CUT_SHORT);
+    expect(silent.calls.stop).toBe(1);
+    expect(HANDOFF_GIVE_UP_MS).toBeGreaterThan(60_000);
+  });
+
+  it("does not start at all when already cancelled", async () => {
+    const controller = new AbortController();
+    controller.abort("cancelled");
+    const { browser, started } = fakeBrowser(() => null);
+    await expect(downloadFile("/x", controller.signal, "x.csv", browser)).rejects.toBeDefined();
+    expect(started()).toBeNull();
+  });
+
+  it("reads the note a real encode/decode pair agrees on", () => {
+    const note: HandoffNote = { status: "ok", total: 1, included: 1, fileName: "a.csv" };
+    expect(decodeNote(encodeNote(note))).toEqual(note);
   });
 });

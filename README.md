@@ -14,6 +14,16 @@ It is a Next.js app that talks to the S@H API (`../api`). It has no database of 
    ```
 4. Sign in with a demo account from the local seed (see the root README).
 
+## What's new
+
+- **Pricing** – Settings → Pricing: administrators set the price per hour of each kind of service, the overnight multiplier and the technician's share (typed as ₹, "1.5×" and "70%", saved as exact paise and basis points). Coordinators see the same page read-only. A banner says so while the built-in placeholder prices are in use; "Reset to defaults" fills the boxes with the built-in numbers. Changes apply to new bookings and re-pricing; existing bookings keep their price.
+- **Cancelling a service** – the dialog first asks the API what the cancellation costs and refunds (fee and refund in words and rupees) and asks again when the reason or the new "Charge the cancellation fee" box changes. Staff cancels are free unless the box is ticked; bulk cancel never charges a fee.
+- **Payments** – cancellation fee, refund amount and refund reference show on the service's payment card and the Payments list. "Mark refund as sent" takes an optional UPI / bank reference. "Mark paid" on a payout stays switched off, with the reason beside it, until the client's payment is in.
+- **Handover** – "Hand over to another technician" is offered on a running or held service (checklists so far are kept).
+- **Dashboard** – "Refunded" and "Net received" sit next to "Payments received".
+- **Booking** – the form's once-per-booking key is now sent to the API as `clientActionId`, so a repeated booking returns the same service.
+- **Downloads** – PDF and Word hold up to 1,000 rows; CSV and Excel up to 2,50,000 (a bigger list is refused with the API's message in a toast).
+
 ## Checks
 
 ```bash

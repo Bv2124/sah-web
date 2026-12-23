@@ -77,6 +77,18 @@ describe("updatePersonAction", () => {
     expect(api.apiPatch).toHaveBeenCalledWith("/users/a%2Fb%3Fc", { isActive: true });
   });
 
+  it("accepts only the roles the form offers – never ADMIN or TECHNICIAN – before the API is called", async () => {
+    api.apiPatch.mockResolvedValue({});
+    for (const role of ["CLIENT", "TRAINEE", "COORDINATOR"]) {
+      expect((await updatePersonAction("u1", { role })).ok, role).toBe(true);
+    }
+    api.apiPatch.mockClear();
+    for (const role of ["ADMIN", "TECHNICIAN", "ROOT"]) {
+      expect((await updatePersonAction("u1", { role })).ok, role).toBe(false);
+    }
+    expect(api.apiPatch).not.toHaveBeenCalled();
+  });
+
   it("refuses an empty id, an empty change and a mistyped one before the API is called", async () => {
     expect((await updatePersonAction("", { isActive: true })).ok).toBe(false);
     expect((await updatePersonAction("u1", {})).ok).toBe(false);

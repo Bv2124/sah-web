@@ -13,7 +13,7 @@ import { requestStatusTone, toneFor } from "@/components/common/status-tones";
 import { TableSkeleton } from "@/components/common/table-skeleton";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DownloadMenu } from "@/features/downloads/components/download-menu";
 import { RequestDecision } from "@/features/requests/components/request-decision";
 import { REQUEST_TABS, apiQueryFor, listParams, parseRequestsQuery, type RequestsQuery } from "@/features/requests/query";
@@ -94,6 +94,7 @@ async function Results({ query, meta }: { query: RequestsQuery; meta: Meta }) {
     <>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <Table>
+          <TableCaption className="sr-only">Requests from technicians and clients</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>Request</TableHead>

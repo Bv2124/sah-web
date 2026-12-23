@@ -19,3 +19,8 @@ export function splitFieldErrors(
   if (error.code === "VALIDATION_ERROR" && hasFieldMessages && stray.length === 0) return { fields, formMessage: null };
   return { fields, formMessage: stray[0] ?? error.message };
 }
+
+/** The one message to show where there are no fields to highlight (a confirm dialog): the API's field message if it sent one. */
+export function dialogMessage(error: ActionError): string {
+  return splitFieldErrors(error, []).formMessage ?? error.message;
+}

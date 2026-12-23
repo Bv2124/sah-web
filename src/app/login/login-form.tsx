@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { LoaderOverlay } from "@/components/common/work-overlay";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ApiErrorBody } from "@/types/api";
@@ -21,6 +24,8 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string | n
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  // Stays true after a good sign-in, until the next page has taken over, so the loader never blinks off in between.
+  const [leaving, setLeaving] = useState(false);
   const {
     register,
     handleSubmit,
@@ -38,6 +43,7 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string | n
       });
       if (response.ok) {
         const { redirectTo } = (await response.json()) as { redirectTo: string };
+        setLeaving(true);
         router.replace(redirectTo);
         router.refresh();
         return;
@@ -56,6 +62,7 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string | n
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+      {isSubmitting || leaving ? <LoaderOverlay variant="login" label="Signing you in…" /> : null}
       {notice ? (
         <Alert role="status">
           <AlertDescription>{notice}</AlertDescription>
@@ -87,33 +94,46 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string | n
 
       <div className="space-y-2">
         <Label htmlFor="password">Password</Label>
-        <Input
-          id="password"
-          type={showPassword ? "text" : "password"}
-          autoComplete="current-password"
-          aria-invalid={errors.password ? true : undefined}
-          aria-describedby={errors.password ? "password-error" : undefined}
-          {...register("password")}
-        />
+        <div className="relative">
+          <Input
+            id="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            className="pr-11"
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password ? "password-error" : undefined}
+            {...register("password")}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((shown) => !shown)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-primary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+          >
+            {showPassword ? <EyeOff aria-hidden className="size-5" /> : <Eye aria-hidden className="size-5" />}
+          </button>
+        </div>
         {errors.password ? (
           <p id="password-error" role="alert" className="text-sm text-destructive">
             {errors.password.message}
           </p>
         ) : null}
-        <label className="flex items-center gap-2 pt-1 text-sm text-muted-foreground">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
-            checked={showPassword}
-            onChange={(event) => setShowPassword(event.target.checked)}
-          />
-          Show password
-        </label>
       </div>
 
-      <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
-        {isSubmitting ? "Signing in…" : "Sign in"}
+      <p className="-mt-2 text-right text-sm">
+        <Link href="/forgot-password" className="font-medium text-primary underline underline-offset-4">
+          Forgot password?
+        </Link>
+      </p>
+
+      <Button type="submit" className="w-full" size="lg" disabled={isSubmitting || leaving}>
+        {isSubmitting || leaving ? "Signing in…" : "Sign in"}
       </Button>
+      <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <ShieldCheck aria-hidden className="size-4.5 text-primary" />
+        Care you can count on
+      </p>
     </form>
   );
 }

@@ -12,9 +12,25 @@ describe("fetchSocketToken when the access token has lapsed", () => {
     expect(error).not.toBeInstanceOf(SessionEndedError);
   });
 
-  it.each([400, 401, 403])("a refresh answering %i ends the session", async (status) => {
+  it.each([400, 403])("a refresh answering %i ends the session", async (status) => {
     const fetchMock = vi.fn().mockResolvedValueOnce(reply(401)).mockResolvedValueOnce(reply(status));
-    await expect(fetchSocketToken(fetchMock as unknown as typeof fetch)).rejects.toBeInstanceOf(SessionEndedError);
+    await expect(fetchSocketToken(fetchMock as unknown as typeof fetch, 0)).rejects.toBeInstanceOf(SessionEndedError);
+  });
+
+  it("a refresh answering 401 twice ends the session", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(reply(401)).mockResolvedValueOnce(reply(401)).mockResolvedValueOnce(reply(401));
+    await expect(fetchSocketToken(fetchMock as unknown as typeof fetch, 0)).rejects.toBeInstanceOf(SessionEndedError);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("a refresh that lost a race (401) but succeeds a moment later keeps live updates going", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(reply(401))
+      .mockResolvedValueOnce(reply(401))
+      .mockResolvedValueOnce(reply(200, { ok: true }))
+      .mockResolvedValueOnce(reply(200, { token: "sock-2" }));
+    await expect(fetchSocketToken(fetchMock as unknown as typeof fetch, 0)).resolves.toBe("sock-2");
   });
 
   it("a successful refresh gets the token", async () => {

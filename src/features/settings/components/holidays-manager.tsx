@@ -84,9 +84,8 @@ export function HolidaysManager({ holidays }: { holidays: Holiday[] }) {
               </span>
               <ConfirmDialog
                 trigger={
-                  <Button type="button" variant="ghost" size="sm">
+                  <Button type="button" variant="ghost" size="sm" aria-label={`Remove ${holiday.name}`}>
                     Remove
-                    <span className="sr-only"> {holiday.name}</span>
                   </Button>
                 }
                 title="Remove this holiday?"

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SahLoader } from "@/components/common/sah-loader";
 import { CHART_HEIGHT } from "./types";
 
 // Recharts measures the page to size a chart, so the plot is drawn in the browser only, with a placeholder of the same
@@ -9,7 +9,7 @@ import { CHART_HEIGHT } from "./types";
 
 export const BarsPlot = dynamic(() => import("./bars-plot").then((module) => module.BarsPlot), {
   ssr: false,
-  loading: () => <Skeleton role="status" aria-label="Loading the chart" className="w-full rounded-lg" style={{ height: CHART_HEIGHT }} />,
+  loading: () => <div className="flex w-full items-center justify-center" style={{ height: CHART_HEIGHT }}><SahLoader label="Loading the chart…" size={72} /></div>,
 });
 
 export { CHART_HEIGHT, type ChartRow, type ChartSeries, type ChartValueKind } from "./types";

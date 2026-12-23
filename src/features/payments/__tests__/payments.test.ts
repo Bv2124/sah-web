@@ -75,9 +75,34 @@ describe("recording what happened outside the app", () => {
     expect(api.apiPost).toHaveBeenLastCalledWith("/payouts/p%2F1/mark-paid", {});
   });
 
+  it("sends the refund reference when there is one, tidied, and nothing when it is blank", async () => {
+    api.apiPost.mockResolvedValue({ id: "x" });
+    await markRefundedAction("s1", "  UPI 4021 5566  ");
+    expect(api.apiPost).toHaveBeenLastCalledWith("/payments/s1/mark-refunded", { reference: "UPI 4021 5566" });
+    await markRefundedAction("s1", "   ");
+    expect(api.apiPost).toHaveBeenLastCalledWith("/payments/s1/mark-refunded", {});
+    await markRefundedAction("s1", undefined);
+    expect(api.apiPost).toHaveBeenLastCalledWith("/payments/s1/mark-refunded", {});
+  });
+
+  it("refuses a reference over 100 characters, naming the field", async () => {
+    api.apiPost.mockClear();
+    const result = await markRefundedAction("s1", "x".repeat(101));
+    expect(result).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR", fields: { reference: "Use 100 characters or fewer." } } });
+    expect(api.apiPost).not.toHaveBeenCalled();
+  });
+
   it("refuses a missing id before calling the API", async () => {
     for (const bad of ["", null, 5]) expect((await markCashAction(bad)).ok).toBe(false);
     expect(api.apiPost).not.toHaveBeenCalled();
+  });
+
+  it("passes 'the client hasn't paid yet' on in the API's own words (no list of known codes swallows it)", async () => {
+    api.apiPost.mockRejectedValue(new ApiError(422, "PAYMENT_NOT_RECEIVED", "The client hasn't paid for this service yet, so this payout can't be marked paid."));
+    expect(await markPayoutPaidAction("p1")).toEqual({
+      ok: false,
+      error: { code: "PAYMENT_NOT_RECEIVED", message: "The client hasn't paid for this service yet, so this payout can't be marked paid." },
+    });
   });
 
   it("passes a refusal on in the API's words", async () => {

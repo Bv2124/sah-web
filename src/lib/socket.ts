@@ -33,12 +33,19 @@ export class SessionEndedError extends Error {
  * Gets a socket token, quietly renewing the session once if the access token has lapsed. The token is only good for
  * about five minutes – the connection is rebuilt with a fresh one each time it drops.
  */
-export async function fetchSocketToken(fetchImpl: typeof fetch = fetch): Promise<string> {
+export async function fetchSocketToken(fetchImpl: typeof fetch = fetch, retryPauseMs = 600): Promise<string> {
   const ask = () => fetchImpl("/api/session/socket-token", { method: "POST", credentials: "same-origin" });
+  const renew = () => fetchImpl("/api/session/refresh", { method: "POST", credentials: "same-origin" });
 
   let response = await ask();
   if (response.status === 401) {
-    const renewed = await fetchImpl("/api/session/refresh", { method: "POST", credentials: "same-origin" });
+    let renewed = await renew();
+    if (renewed.status === 401) {
+      // The refresh token may have been used a moment ago by another request (a page navigation renewing the session):
+      // that request's new cookies are about to arrive. Look again once before giving up.
+      await new Promise((resolve) => setTimeout(resolve, retryPauseMs));
+      renewed = await renew();
+    }
     if (!renewed.ok) {
       // Only a refused refresh ends the session. "Too many attempts" or the API being down is temporary: throw a plain
       // error so the connection tries again later instead of stopping live updates for good.

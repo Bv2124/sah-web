@@ -21,9 +21,9 @@ describe("roles", () => {
     expect(roleLabel("COORDINATOR")).toBe("Coordinator");
   });
 
-  it("shows coordinators everything except Settings", () => {
+  it("shows coordinators every staff page, Settings too (they can read the prices there)", () => {
     const labels = navFor("COORDINATOR").map((item) => item.label);
-    expect(labels).toEqual(["Dashboard", "Services", "People", "Training", "Requests", "Payments", "Activity"]);
+    expect(labels).toEqual(["Dashboard", "Services", "People", "Training", "Requests", "Payments", "Activity", "Settings"]);
   });
 
   it("adds Settings for administrators", () => {

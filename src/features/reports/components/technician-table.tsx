@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/common/status-badge";
 import { serviceStatusTone, toneFor } from "@/components/common/status-tones";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format";
 import { labelOf } from "@/lib/labels";
 import type { Meta, ServiceRef, TechnicianReport } from "@/types/api";
@@ -14,6 +14,7 @@ export function TechnicianTable({ items, meta }: { items: TechnicianReport[]; me
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
       <Table>
+        <TableCaption className="sr-only">Technicians, with their figures for the chosen dates, where they are now and what comes next</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>Technician</TableHead>

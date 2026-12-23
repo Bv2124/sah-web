@@ -12,6 +12,9 @@ import {
   addCoTechAction,
   assignAction,
   availablePeopleAction,
+  olderMessagesAction,
+  searchPeopleAction,
+  cancelPreviewAction,
   cancelServiceAction,
   changeTimesAction,
   createServiceAction,
@@ -49,6 +52,17 @@ describe("createServiceAction", () => {
     const result = await createServiceAction(booking);
     expect(api.apiPost).toHaveBeenCalledWith("/services", { ...booking, lat: 11.0168, lng: 76.9558 });
     expect(result).toEqual({ ok: true, data: { id: "s1", code: "SAH-000123" } });
+  });
+
+  it("sends the form's key as clientActionId, so a repeat is answered with the same booking", async () => {
+    api.apiPost.mockResolvedValue({ id: "s1", code: "SAH-000123", status: "UNASSIGNED" });
+    const key = "0b0e7f0e-6a0c-4d5e-9a57-2b7f1c9d8e11";
+    await createServiceAction(booking, key);
+    expect(api.apiPost).toHaveBeenCalledWith("/services", { ...booking, lat: 11.0168, lng: 76.9558, clientActionId: key });
+    await createServiceAction(booking, key);
+    expect(api.apiPost).toHaveBeenLastCalledWith("/services", expect.objectContaining({ clientActionId: key }));
+    await createServiceAction(booking, "not-a-key");
+    expect(api.apiPost.mock.calls.at(-1)?.[1]).not.toHaveProperty("clientActionId");
   });
 
   it("never passes bad input on, and says which field is wrong", async () => {
@@ -93,9 +107,52 @@ describe("the other service actions", () => {
   it("asks who is free for an exact time", async () => {
     api.apiGet.mockResolvedValue({ items: [{ id: "t1" }], nextCursor: null });
     const slot = { startAt: "2026-12-11T03:30:00.000Z", endAt: "2026-12-11T05:30:00.000Z", regionId: "r1", role: "TECHNICIAN" };
-    expect(await availablePeopleAction(slot)).toEqual({ ok: true, data: [{ id: "t1" }] });
+    expect(await availablePeopleAction(slot)).toEqual({ ok: true, data: { people: [{ id: "t1" }], truncated: false } });
     expect(api.apiGet).toHaveBeenCalledWith("/technicians/available", slot);
     expect((await availablePeopleAction({ ...slot, startAt: "tomorrow" })).ok).toBe(false);
+  });
+
+  it("says when the API cut the list of free people, whichever way it says so", async () => {
+    const slot = { startAt: "2026-12-11T03:30:00.000Z", endAt: "2026-12-11T05:30:00.000Z", role: "TECHNICIAN" };
+    api.apiGet.mockResolvedValue({ items: [{ id: "t1", name: "Asha" }], nextCursor: null, truncated: true });
+    expect(await availablePeopleAction(slot)).toMatchObject({ ok: true, data: { truncated: true } });
+    api.apiGet.mockResolvedValue({ items: [{ id: "t1", name: "Asha" }], nextCursor: "next" });
+    expect(await availablePeopleAction(slot)).toMatchObject({ ok: true, data: { truncated: true } });
+  });
+
+  it("passes a name search on, and keeps only matches if an older API ignored it", async () => {
+    const slot = { startAt: "2026-12-11T03:30:00.000Z", endAt: "2026-12-11T05:30:00.000Z", role: "TECHNICIAN" };
+    api.apiGet.mockResolvedValue({ items: [{ id: "t1", name: "Asha Rao" }, { id: "t2", name: "Ravi K" }], nextCursor: null });
+    expect(await availablePeopleAction({ ...slot, q: " asha " })).toEqual({ ok: true, data: { people: [{ id: "t1", name: "Asha Rao" }], truncated: false } });
+    expect(api.apiGet).toHaveBeenLastCalledWith("/technicians/available", { ...slot, q: "asha" });
+    await availablePeopleAction({ ...slot, q: "  " });
+    expect(api.apiGet).toHaveBeenLastCalledWith("/technicians/available", slot);
+  });
+
+  it("searches technicians and trainees by name, 8 of each, and says when there were more", async () => {
+    api.apiGet
+      .mockResolvedValueOnce({ items: [{ id: "t1", name: "Asha", role: "TECHNICIAN", isActive: true, email: "e" }], nextCursor: "more" })
+      .mockResolvedValueOnce({ items: [{ id: "r1", name: "Ravi", role: "TRAINEE", isActive: false }], nextCursor: null });
+    expect(await searchPeopleAction(" a ")).toEqual({
+      ok: true,
+      data: {
+        people: [
+          { id: "t1", name: "Asha", role: "TECHNICIAN", isActive: true },
+          { id: "r1", name: "Ravi", role: "TRAINEE", isActive: false },
+        ],
+        truncated: true,
+      },
+    });
+    expect(api.apiGet).toHaveBeenCalledWith("/users", { role: "TECHNICIAN", q: "a", limit: 8 });
+    expect(api.apiGet).toHaveBeenCalledWith("/users", { role: "TRAINEE", q: "a", limit: 8 });
+    expect((await searchPeopleAction("x".repeat(81))).ok).toBe(false);
+  });
+
+  it("reads older chat messages with the API's cursor, for staff only", async () => {
+    api.apiGet.mockResolvedValue({ items: [{ id: "m1" }], nextCursor: null });
+    expect(await olderMessagesAction("s 1", "cursor-abc")).toEqual({ ok: true, data: { items: [{ id: "m1" }], nextCursor: null } });
+    expect(api.apiGet).toHaveBeenLastCalledWith("/services/s%201/messages", { cursor: "cursor-abc", limit: 50 });
+    expect((await olderMessagesAction("s 1", "")).ok).toBe(false);
   });
 
   it("assigns, unassigns and changes co-technicians on the right addresses", async () => {
@@ -126,5 +183,28 @@ describe("the other service actions", () => {
     expect(api.apiPost).toHaveBeenLastCalledWith("/services/s1/cancel", { cancelReason: "CHANGE_OF_PLANS" });
     await cancelServiceAction("s1", { cancelReason: "OTHER", cancelNote: " Family visiting " });
     expect(api.apiPost).toHaveBeenLastCalledWith("/services/s1/cancel", { cancelReason: "OTHER", cancelNote: "Family visiting" });
+  });
+
+  it("charges the cancellation fee only when staff ask for it", async () => {
+    api.apiPost.mockResolvedValue({});
+    await cancelServiceAction("s1", { cancelReason: "CHANGE_OF_PLANS", applyFee: false });
+    expect(api.apiPost).toHaveBeenLastCalledWith("/services/s1/cancel", { cancelReason: "CHANGE_OF_PLANS" });
+    await cancelServiceAction("s1", { cancelReason: "CHANGE_OF_PLANS", applyFee: true });
+    expect(api.apiPost).toHaveBeenLastCalledWith("/services/s1/cancel", { cancelReason: "CHANGE_OF_PLANS", applyFee: true });
+  });
+
+  it("asks the API what cancelling would cost, and sends only what was chosen", async () => {
+    api.apiGet.mockResolvedValue({ feePaise: 0, refundPaise: 0, amountPaise: 1, freeUntil: null, message: "Free." });
+    await cancelPreviewAction("s/1", {});
+    expect(api.apiGet).toHaveBeenLastCalledWith("/payments/s%2F1/cancel-preview", {});
+    await cancelPreviewAction("s1", { reason: "OTHER", applyFee: true });
+    expect(api.apiGet).toHaveBeenLastCalledWith("/payments/s1/cancel-preview", { reason: "OTHER", applyFee: true });
+    await cancelPreviewAction("s1", { applyFee: false });
+    expect(api.apiGet).toHaveBeenLastCalledWith("/payments/s1/cancel-preview", {});
+  });
+
+  it("passes the preview's refusal on in the API's words", async () => {
+    api.apiGet.mockRejectedValue(new ApiError(409, "INVALID_STATUS", "This service can't be cancelled any more."));
+    expect(await cancelPreviewAction("s1", {})).toEqual({ ok: false, error: { code: "INVALID_STATUS", message: "This service can't be cancelled any more." } });
   });
 });

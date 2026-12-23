@@ -6,6 +6,8 @@ import { z } from "zod";
 // its own lists, so a new value added there needs no change here.
 
 export const idSchema = z.string().min(1).max(64);
+/** A paging cursor from the API (opaque; may be longer than an id). */
+export const cursorSchema = z.string().min(1).max(500);
 
 const code = (message: string) => z.string(message).trim().min(1, message).max(40);
 const serviceDate = z.string("Choose a date.").regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.");
@@ -56,8 +58,17 @@ export type ChangeTimesValues = z.infer<typeof changeTimesSchema>;
 export const cancelSchema = z.object({
   cancelReason: code("Choose a reason."),
   cancelNote: z.string().trim().max(500, "Use 500 characters or fewer.").optional(),
+  /** Staff only: also charge the cancellation fee. Sent to the API only when true. */
+  applyFee: z.boolean().optional(),
 });
 export type CancelValues = z.infer<typeof cancelSchema>;
+
+/** What cancelling would cost: the reason (optional – leave it out for an ordinary one) and whether staff charge the fee. */
+export const cancelPreviewSchema = z.object({
+  reason: code("Choose a reason.").optional(),
+  applyFee: z.boolean().optional(),
+});
+export type CancelPreviewInput = z.infer<typeof cancelPreviewSchema>;
 
 /** Who is free for a time (GET /api/technicians/available). */
 export const availableSchema = z.object({
@@ -65,10 +76,14 @@ export const availableSchema = z.object({
   endAt: z.iso.datetime({ offset: true }),
   regionId: z.string().min(1).max(64).optional(),
   role: z.enum(["TECHNICIAN", "TRAINEE"]),
+  /** Part of a name, to narrow a long list (the API cuts it at its cap). */
+  q: z.string().trim().max(80).optional(),
 });
 export type AvailableInput = z.infer<typeof availableSchema>;
 
 export const clientSearchSchema = z.string().trim().max(80);
+/** The same words for finding a technician or trainee. */
+export const personSearchSchema = clientSearchSchema;
 
 /** A bulk change as the server actions accept it (the API checks it again, with its own messages). */
 const bulkIds = z.array(idSchema).min(1, "Choose at least one service.").max(100, "Choose 100 services or fewer at a time.");

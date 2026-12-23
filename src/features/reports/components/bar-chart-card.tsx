@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatCount } from "../numbers";
@@ -68,6 +68,7 @@ export function BarChartCard({
           </>
         ) : (
           <Table>
+            <TableCaption className="sr-only">{title}, as a table</TableCaption>
             <TableHeader>
               <TableRow>
                 <TableHead>{rowHeading}</TableHead>

@@ -15,6 +15,7 @@ export default function PortalError({ error, reset }: { error: Error & { digest?
 
   return (
     <ErrorState
+      title="Something went wrong on our end"
       message="Something went wrong while loading this page. Please try again – if it keeps happening, tell the S@H team."
       action={<Button onClick={reset}>Try again</Button>}
     />

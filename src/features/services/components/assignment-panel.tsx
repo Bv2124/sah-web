@@ -7,9 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { formatDateTimeLong } from "@/lib/format";
 import type { Meta, ServiceDetail } from "@/types/api";
 import { addCoTechAction, assignAction, removeCoTechAction, unassignAction } from "../actions";
+import { handoverSlot, isHandoverStatus } from "../assignment";
 import { PeoplePickerDialog } from "./people-picker-dialog";
 
-type AssignmentService = Pick<ServiceDetail, "id" | "code" | "isSample" | "startAt" | "endAt" | "region" | "primary" | "coTechs" | "allowedActions">;
+type AssignmentService = Pick<ServiceDetail, "id" | "code" | "status" | "isSample" | "startAt" | "endAt" | "region" | "primary" | "coTechs" | "allowedActions">;
 
 /**
  * Who does the service: the person leading it (assign, change or take off) and the co-technicians (add or remove).
@@ -23,6 +24,9 @@ export function AssignmentPanel({ service, meta }: { service: AssignmentService;
   const onService = [service.primary?.id, ...service.coTechs.map((person) => person.id)].filter((id): id is string => Boolean(id));
   const slot = { startAt: service.startAt, endAt: service.endAt, regionId: service.region.id };
   const lead = service.isSample ? "trainee" : "technician";
+  // A visit that has begun (in progress or on hold) can be handed to someone else: saved checklists stay.
+  const handover = service.primary !== null && isHandoverStatus(service.status);
+  const assignLabel = handover ? `Hand over to another ${lead}` : service.primary ? `Change the ${lead}` : `Assign a ${lead}`;
 
   return (
     <Card>
@@ -53,17 +57,27 @@ export function AssignmentPanel({ service, meta }: { service: AssignmentService;
                 trigger={
                   <Button variant={service.primary ? "outline" : "default"} size="sm">
                     <UserPlus aria-hidden />
-                    {service.primary ? `Change the ${lead}` : `Assign a ${lead}`}
+                    {assignLabel}
                   </Button>
                 }
-                title={service.primary ? `Change the ${lead}` : `Assign a ${lead}`}
-                description={`Everyone who could lead ${service.code} at this time. People from the service’s region come first.`}
+                title={assignLabel}
+                description={
+                  handover ? (
+                    <>
+                      <p>Everyone who could take over {service.code} from now until it ends. People from the service’s region come first.</p>
+                      <p className="mt-2">The checklists saved so far are kept, and the new {lead} continues from where it is.</p>
+                    </>
+                  ) : (
+                    `Everyone who could lead ${service.code} at this time. People from the service’s region come first.`
+                  )
+                }
                 slot={slot}
+                resolveSlot={handover ? (current) => handoverSlot(current, new Date()) : undefined}
                 purpose="primary"
                 isSample={service.isSample}
                 onService={onService}
                 meta={meta}
-                confirmLabel={(name) => `Assign ${name}`}
+                confirmLabel={(name) => (handover ? `Hand over to ${name}` : `Assign ${name}`)}
                 success={(name) => `${name} now leads ${service.code}. They have been told.`}
                 action={(userId) => assignAction(service.id, userId)}
               />

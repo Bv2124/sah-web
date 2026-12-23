@@ -30,7 +30,7 @@ import type { AuditItem, ChatMessage, LocationPoint, Meta, Page, PayoutItem, Ser
 
 export const metadata: Metadata = { title: "Service" };
 
-/** The latest messages are enough to follow a conversation here; the app has the full history. */
+/** The latest messages first; "Older messages" on the card reads the pages before. */
 const CHAT_LIMIT = 50;
 /** The latest changes; the rest are in Activity. */
 const ACTIVITY_LIMIT = 6;
@@ -90,13 +90,14 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
           {service.pendingRequests.length > 0 ? <PendingRequestsCard service={service} meta={meta} /> : null}
           {tracking ? <LiveLocationCard serviceId={service.id} address={{ lat: service.lat, lng: service.lng }} initial={settled(location)} /> : <LocationNote service={service} />}
           <ChecklistsCard checklists={service.checklists} template={meta.checklistTemplate} />
-          <ChatHistoryCard messages={settled(chat)?.items ?? null} hasOlder={Boolean(settled(chat)?.nextCursor)} roles={meta.roles} />
+          <ChatHistoryCard serviceId={service.id} messages={settled(chat)?.items ?? null} nextCursor={settled(chat)?.nextCursor ?? null} roles={meta.roles} />
         </div>
         <div className="space-y-6">
           <AssignmentPanel
             service={{
               id: service.id,
               code: service.code,
+              status: service.status,
               isSample: service.isSample,
               startAt: service.startAt,
               endAt: service.endAt,

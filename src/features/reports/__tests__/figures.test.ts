@@ -20,6 +20,25 @@ describe("rangeFigures", () => {
     expect(figures[0]!.hint).toBe("Booked to start today. Cancelled services don't count.");
   });
 
+  it("shows Refunded and Net received next to Received when the API sends them, in words", () => {
+    const figures = rangeFigures({ ...summary, refundedPaise: 75_000, netReceivedPaise: 1_234_567 }, "today");
+    expect(figures.map((figure) => figure.label)).toEqual([
+      "Scheduled today",
+      "Completed today",
+      "Cancelled today",
+      "Payments received today",
+      "Refunded today",
+      "Net received today",
+    ]);
+    expect(figures.slice(4).map((figure) => figure.value)).toEqual(["₹750.00", "₹12,345.67"]);
+  });
+
+  it("shows ₹0.00 refunded, and copes when only one of the new numbers (or none) arrives", () => {
+    expect(rangeFigures({ ...summary, refundedPaise: 0 }, "today").map((figure) => [figure.label, figure.value]).slice(4)).toEqual([["Refunded today", "₹0.00"]]);
+    expect(rangeFigures({ ...summary, netReceivedPaise: 5 }, "today").map((figure) => figure.label).slice(4)).toEqual(["Net received today"]);
+    expect(rangeFigures(summary, "today")).toHaveLength(4);
+  });
+
   it("follows the chosen period", () => {
     expect(rangeFigures(summary, "on Wed 9 Dec")[1]!.label).toBe("Completed on Wed 9 Dec");
   });

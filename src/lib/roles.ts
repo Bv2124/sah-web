@@ -42,7 +42,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/requests", label: "Requests", icon: "requests", roles: STAFF },
   { href: "/payments", label: "Payments", icon: "payments", roles: STAFF },
   { href: "/activity", label: "Activity", icon: "activity", roles: STAFF },
-  { href: "/settings", label: "Settings", icon: "settings", roles: ["ADMIN"] },
+  // Coordinators open Settings too, but only to read the prices (features/settings/query.ts).
+  { href: "/settings", label: "Settings", icon: "settings", roles: STAFF },
   { href: "/my", label: "My services", icon: "my", roles: ["TECHNICIAN", "TRAINEE", "CLIENT"] },
 ];
 

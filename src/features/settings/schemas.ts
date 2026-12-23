@@ -17,6 +17,17 @@ export const schedulingSchema = z.object({
 export type SchedulingFormValues = z.input<typeof schedulingSchema>;
 export type SchedulingValues = z.output<typeof schedulingSchema>;
 
+/**
+ * What the pricing action accepts: whole paise and whole basis points (the form turns "₹250.10", "1.5×" and "70%" into
+ * these – features/settings/pricing.ts). The API holds the real limits and answers in rupees, so only sanity bounds here.
+ */
+export const pricingSchema = z.object({
+  hourlyRatePaise: z.record(z.string().min(1).max(40), z.number("Enter the rate for an hour.").int("Use whole paise.").min(1, "Enter the rate for an hour.").max(1_000_000_000, "That rate is too big.")),
+  overnightMultiplierBp: z.number("Enter the overnight multiplier.").int("Use whole basis points.").min(1).max(1_000_000),
+  techShareBp: z.number("Enter the technician's share.").int("Use whole basis points.").min(1).max(1_000_000),
+});
+export type PricingValues = z.infer<typeof pricingSchema>;
+
 export const holidaySchema = z.object({
   date: z
     .string()

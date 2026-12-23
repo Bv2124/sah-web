@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Download, LoaderCircle, X } from "lucide-react";
+import { Check, ChevronDown, Download, X } from "lucide-react";
+import { SahLoaderImage } from "@/components/common/sah-loader";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,8 +33,10 @@ const LABELS = [IDLE_LABEL, DONE_LABEL, ...DOWNLOAD_FORMATS.map((format) => form
 
 /**
  * The Download menu of a staff list page: the list – with the tab and filters the page shows – as CSV, Excel, PDF,
- * Word or an image. The file is fetched by script rather than by a plain link, so the button can say what is
- * happening, offer Cancel, and explain a refusal in words.
+ * Word or an image. The browser fetches and saves the file itself (it streams to disk, so a big export never sits in
+ * the page's memory); the route leaves a note in a cookie when the API has answered, so the button can still say what
+ * is happening, offer Cancel, and explain a refusal in words (see download.ts and handoff.ts). The image is the one
+ * exception: a small JSON table is fetched by script and drawn here.
  */
 export function DownloadMenu({ list }: { list: DownloadListKey }) {
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
@@ -158,7 +161,7 @@ function FormatItem({ format, onSelect }: { format: DownloadFormat; onSelect: ()
 
 /** Download; a spinner while the file is made; then a check that pops in. Still when motion is turned off. */
 function PhaseIcon({ phase }: { phase: Phase["name"] }) {
-  if (phase === "working") return <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />;
+  if (phase === "working") return <SahLoaderImage size={20} />;
   if (phase === "done") {
     return <Check aria-hidden className="text-primary animate-in fade-in-0 zoom-in-50 duration-300 motion-reduce:animate-none" />;
   }

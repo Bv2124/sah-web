@@ -27,7 +27,7 @@ export const DOWNLOAD_FORMATS: readonly DownloadFormat[] = [
   {
     key: "csv",
     label: "CSV",
-    hint: "Every row – opens in Excel or Google Sheets",
+    hint: "Up to 2,50,000 rows – opens in Excel or Google Sheets",
     working: "Preparing CSV…",
     ready: "Your CSV file is ready",
     icon: Sheet,
@@ -36,7 +36,7 @@ export const DOWNLOAD_FORMATS: readonly DownloadFormat[] = [
   {
     key: "xlsx",
     label: "Excel",
-    hint: "Every row – dates and amounts ready to sort",
+    hint: "Up to 2,50,000 rows – dates and amounts ready to sort",
     working: "Preparing Excel…",
     ready: "Your Excel file is ready",
     icon: FileSpreadsheet,
@@ -45,7 +45,7 @@ export const DOWNLOAD_FORMATS: readonly DownloadFormat[] = [
   {
     key: "pdf",
     label: "PDF",
-    hint: "Up to 5,000 rows – ready to share or print",
+    hint: "Up to 1,000 rows – ready to share or print",
     working: "Preparing PDF…",
     ready: "Your PDF is ready",
     icon: FileText,
@@ -54,7 +54,7 @@ export const DOWNLOAD_FORMATS: readonly DownloadFormat[] = [
   {
     key: "docx",
     label: "Word",
-    hint: "Up to 5,000 rows – add notes before sharing",
+    hint: "Up to 1,000 rows – add notes before sharing",
     working: "Preparing Word…",
     ready: "Your Word file is ready",
     icon: FilePenLine,

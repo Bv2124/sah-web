@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { Search, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SahLoader } from "@/components/common/sah-loader";
 import { searchClientsAction } from "../actions";
 
 export interface ClientOption {
@@ -99,10 +99,7 @@ export function ClientPicker({
         {results.state === "ready" ? `${results.items.length} clients found.` : results.state === "failed" ? results.message : ""}
       </p>
       {results.state === "loading" ? (
-        <div className="space-y-2">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-        </div>
+        <SahLoader size={64} label="Looking for clients…" className="py-2" />
       ) : results.state === "failed" ? (
         <p className="text-sm text-destructive">{results.message}</p>
       ) : results.items.length === 0 ? (

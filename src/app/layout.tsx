@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { WorkOverlay } from "@/components/common/work-overlay";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <TooltipProvider>{children}</TooltipProvider>
+        <WorkOverlay />
         <Toaster position="top-right" richColors closeButton />
       </body>
     </html>

@@ -8,18 +8,22 @@ import { PageHeader } from "@/components/common/page-header";
 import { TableSkeleton } from "@/components/common/table-skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SahLoader } from "@/components/common/sah-loader";
 import { DashboardCharts } from "@/features/reports/components/dashboard-charts";
 import { FigureTiles } from "@/features/reports/components/figure-tiles";
 import { RangePicker } from "@/features/reports/components/range-picker";
 import { TechnicianTable } from "@/features/reports/components/technician-table";
 import { nowFigures, rangeFigures } from "@/features/reports/figures";
-import { parseDashboardQuery, periodWords, type DashboardQuery } from "@/features/reports/query";
+import { parseDashboardQuery, periodWords, presetHref, type DashboardQuery } from "@/features/reports/query";
 import { MAX_RANGE_DAYS, describeRange, formatYmd } from "@/features/reports/range";
 import { apiGet } from "@/lib/api";
 import { isApiError } from "@/lib/api-error";
 import { formatTime, todayInIndia } from "@/lib/format";
 import { getMeta } from "@/lib/meta";
+import { cappedNote, isCapped, nameMatches } from "@/lib/paging";
+import { firstParam, optionalText } from "@/lib/query-params";
 import { requireStaff } from "@/lib/session";
 import type { Meta, ReportSummary, TechnicianReportList } from "@/types/api";
 
@@ -32,7 +36,10 @@ const failure = (error: unknown): string => (isApiError(error) ? error.message :
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireStaff();
-  const query = parseDashboardQuery(await searchParams, todayInIndia(new Date()));
+  const params = await searchParams;
+  const query = parseDashboardQuery(params, todayInIndia(new Date()));
+  // Part of a name, to narrow the technicians table (the API cuts a long list at its cap).
+  const technicianSearch = optionalText(80).parse(firstParam(params["tq"]));
   const meta = await getMeta();
   const rangeKey = `${query.range.from}:${query.range.to}`;
 
@@ -72,8 +79,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <h2 id="technicians-heading" className="text-lg font-semibold">
           Technicians
         </h2>
-        <Suspense key={rangeKey} fallback={<TableSkeleton label="Loading technicians" />}>
-          <TechniciansSection query={query} meta={meta} />
+        <TechnicianSearch query={query} search={technicianSearch} />
+        <Suspense key={`${rangeKey}:${technicianSearch ?? ""}`} fallback={<TableSkeleton label="Loading technicians" />}>
+          <TechniciansSection query={query} meta={meta} search={technicianSearch} />
         </Suspense>
       </section>
     </>
@@ -106,22 +114,60 @@ async function RangeSection({ query }: { query: DashboardQuery }) {
   }
   return (
     <div className="space-y-6">
-      <FigureTiles figures={rangeFigures(summary, periodWords(query))} columns={4} />
+      {/* Counts, then money: with Refunded and Net received there are six tiles, so three to a row keeps the money together. */}
+      <FigureTiles figures={rangeFigures(summary, periodWords(query))} columns={summary.refundedPaise === undefined && summary.netReceivedPaise === undefined ? 4 : 3} />
       <DashboardCharts days={summary.days} />
     </div>
   );
 }
 
-async function TechniciansSection({ query, meta }: { query: DashboardQuery; meta: Meta }) {
+/** A GET form beside the table: the dates stay, the name narrows. Plain HTML, so it works before any script loads. */
+function TechnicianSearch({ query, search }: { query: DashboardQuery; search: string | undefined }) {
+  return (
+    <form action="/dashboard" method="get" role="search" aria-label="Find a technician" className="flex flex-wrap items-end gap-3">
+      {query.preset ? (
+        <input type="hidden" name="range" value={query.preset} />
+      ) : (
+        <>
+          <input type="hidden" name="from" value={query.range.from} />
+          <input type="hidden" name="to" value={query.range.to} />
+        </>
+      )}
+      <div className="w-64 space-y-1.5">
+        <Label htmlFor="dashboard-technician-search">Find a technician</Label>
+        <Input id="dashboard-technician-search" name="tq" type="search" defaultValue={search ?? ""} placeholder="Part of a name" maxLength={80} />
+      </div>
+      <Button type="submit" variant="outline">
+        Search
+      </Button>
+      {search ? (
+        <Button asChild variant="ghost">
+          <Link href={presetOrDatesHref(query)}>Clear</Link>
+        </Button>
+      ) : null}
+    </form>
+  );
+}
+
+const presetOrDatesHref = (query: DashboardQuery): string =>
+  query.preset ? presetHref(query.preset) : `/dashboard?from=${query.range.from}&to=${query.range.to}`;
+
+async function TechniciansSection({ query, meta, search }: { query: DashboardQuery; meta: Meta; search: string | undefined }) {
   let list: TechnicianReportList;
   try {
-    list = await apiGet<TechnicianReportList>("/reports/technicians", { from: query.range.from, to: query.range.to });
+    list = await apiGet<TechnicianReportList>("/reports/technicians", { from: query.range.from, to: query.range.to, q: search });
   } catch (error) {
     unstable_rethrow(error);
     return <ErrorState message={failure(error)} />;
   }
 
-  if (list.items.length === 0) {
+  // An API that doesn't know `q` yet sends everyone: keep only the matches, so the table is what was asked for.
+  const items = search ? list.items.filter((item) => nameMatches(item.technician.name, search)) : list.items;
+
+  if (items.length === 0 && search) {
+    return <EmptyState title="No technician matches" description="Check the spelling, or search for part of the name." />;
+  }
+  if (items.length === 0) {
     return (
       <EmptyState
         title="No technicians yet"
@@ -140,30 +186,21 @@ async function TechniciansSection({ query, meta }: { query: DashboardQuery; meta
         Assigned, completed, on-time starts and ratings count the services each technician leads {periodWords(query)}. On time means started no
         more than {list.onTimeGraceMinutes} minutes after the booked start.
       </p>
-      <TechnicianTable items={list.items} meta={meta} />
+      <TechnicianTable items={items} meta={meta} />
+      {isCapped(list) ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {cappedNote(items.length, "technicians")}
+        </p>
+      ) : null}
     </>
   );
 }
 
 function TilesSkeleton({ count }: { count: 3 | 4 }) {
-  return (
-    <div role="status" aria-label="Loading the figures" className={count === 4 ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-4" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
-      {Array.from({ length: count }, (_, index) => (
-        <Skeleton key={index} className="h-36 rounded-xl" />
-      ))}
-    </div>
-  );
+  return <SahLoader label="Loading the figures…" size={count === 4 ? 96 : 80} className="min-h-36" />;
 }
 
-/** The same shapes as the figures and the two charts, so nothing jumps when they arrive. */
+/** One loader where the figures and the two charts will be. */
 function RangeSkeleton() {
-  return (
-    <div className="space-y-6">
-      <TilesSkeleton count={4} />
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Skeleton className="h-[440px] rounded-xl" />
-        <Skeleton className="h-[440px] rounded-xl" />
-      </div>
-    </div>
-  );
+  return <SahLoader label="Loading the figures and charts…" size={120} className="min-h-96" />;
 }

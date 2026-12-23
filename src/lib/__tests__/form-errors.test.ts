@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitFieldErrors } from "../form-errors";
+import { dialogMessage, splitFieldErrors } from "../form-errors";
 
 const FIELDS = ["name", "email"] as const;
 
@@ -25,6 +25,23 @@ describe("splitFieldErrors", () => {
   it("keeps the generic message when a validation error names no field at all", () => {
     expect(splitFieldErrors({ code: "VALIDATION_ERROR", message: "Please check the highlighted details." }, FIELDS).formMessage).toBe(
       "Please check the highlighted details.",
+    );
+  });
+});
+
+describe("dialogMessage", () => {
+  it("shows the API's field message in a dialog that has no fields", () => {
+    const error = {
+      code: "VALIDATION_ERROR",
+      message: "Please check the highlighted details.",
+      fields: { isActive: "Keep at least one administrator switched on." },
+    };
+    expect(dialogMessage(error)).toBe("Keep at least one administrator switched on.");
+  });
+
+  it("falls back to the message when there is no field message", () => {
+    expect(dialogMessage({ code: "HAS_ACTIVE_SERVICES", message: "Asha leads 1 service that isn't finished yet." })).toBe(
+      "Asha leads 1 service that isn't finished yet.",
     );
   });
 });

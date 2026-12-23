@@ -22,6 +22,7 @@ import { useAction } from "@/lib/use-action";
 import type { Meta, QuoteResult } from "@/types/api";
 import { createServiceAction, quoteServiceAction } from "../actions";
 import { bookingWindowHint, pointFrom, quoteKey } from "../booking";
+import { useBookingGuard } from "../use-booking-guard";
 import { serviceFormSchema, type ServiceFormInput, type ServiceFormValues } from "../schemas";
 import { ClientPicker, type ClientOption } from "./client-picker";
 import { DEFAULT_MAP_CENTER, PinMap } from "./map";
@@ -56,6 +57,8 @@ type BookingMeta = Pick<Meta, "serviceTypes" | "priorities" | "paymentModes" | "
 export function ServiceForm({ meta, initialClient }: { meta: BookingMeta; initialClient: ClientOption | null }) {
   const router = useRouter();
   const { run, pending } = useAction();
+  /** One key per form, kept for every retry until the booking succeeds, and a lock once it has (idempotency.ts). */
+  const { keyForBooking, isLocked, markBooked, booked } = useBookingGuard();
   const [client, setClient] = useState<ClientOption | null>(initialClient);
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [quote, setQuote] = useState<{ key: string; result: QuoteResult } | null>(null);
@@ -124,9 +127,12 @@ export function ServiceForm({ meta, initialClient }: { meta: BookingMeta; initia
   }
 
   async function onSubmit(values: ServiceFormValues) {
+    if (isLocked()) return;
     setFormMessage(null);
-    const result = await run(() => createServiceAction(values), { refresh: false });
+    const key = keyForBooking();
+    const result = await run(() => createServiceAction(values, key), { refresh: false });
     if (result.ok) {
+      markBooked();
       toast.success(`${result.data.code} is booked.`);
       router.push(`/services/${result.data.id}`);
       return;
@@ -316,7 +322,7 @@ export function ServiceForm({ meta, initialClient }: { meta: BookingMeta; initia
       </Card>
 
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || booked}>
           {pending && !quoting ? "Booking…" : "Book the service"}
         </Button>
         <Button asChild variant="outline">

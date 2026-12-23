@@ -3,7 +3,7 @@ import { CursorPager } from "@/components/common/cursor-pager";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
 import { StatusBadge } from "@/components/common/status-badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiGet } from "@/lib/api";
 import { isApiError } from "@/lib/api-error";
 import { formatDateTimeLong } from "@/lib/format";
@@ -39,6 +39,7 @@ export async function RegionsList({ query, path }: { query: RegionsQuery; path: 
     <>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <Table>
+          <TableCaption className="sr-only">Regions</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>Region</TableHead>

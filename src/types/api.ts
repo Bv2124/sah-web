@@ -87,7 +87,8 @@ export interface ServiceListItem {
   isSample: boolean;
   priority: Priority;
   address: string;
-  amountPaise: number;
+  /** Null for technicians and trainees: only the client and staff see what the client pays (docs/SPEC.md §11). */
+  amountPaise: number | null;
   paymentStatus: PaymentStatus | null;
   region: { id: string; name: string };
   client: { id: string; name: string };
@@ -148,7 +149,8 @@ export interface ServiceDetail {
   overnight: boolean;
   extensionApproved: boolean;
   isSample: boolean;
-  amountPaise: number;
+  /** Null for technicians and trainees (docs/SPEC.md §11). */
+  amountPaise: number | null;
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
@@ -175,6 +177,9 @@ export interface ServiceDetail {
     refundedAt: string | null;
     canMarkCash: boolean;
     canMarkRefunded: boolean;
+    cancellationFeePaise?: number;
+    refundAmountPaise?: number | null;
+    refundReference?: string | null;
   } | null;
   review: { rating: number; comment: string | null; createdAt: string } | null;
   pendingRequests: {
@@ -202,6 +207,13 @@ export interface QuoteResult {
 }
 
 /** GET /api/technicians/available – everyone who could take the time, and why the others can't. */
+/** GET /technicians/available: not paged; `truncated` says the API cut the list (a search narrows it). Both fields may be absent. */
+export interface AvailablePage {
+  items: AvailablePerson[];
+  nextCursor?: string | null;
+  truncated?: boolean;
+}
+
 export interface AvailablePerson {
   id: string;
   name: string;
@@ -248,6 +260,12 @@ export interface PaymentItem {
   canPay: boolean;
   canMarkCash: boolean;
   canMarkRefunded: boolean;
+  /** Paise kept as the cancellation fee (0 when none). Older answers may not have it. */
+  cancellationFeePaise?: number;
+  /** Paise that go back to the client after a cancellation; null when no refund is due. */
+  refundAmountPaise?: number | null;
+  /** The bank or UPI reference staff typed when marking the refund as sent (staff only). */
+  refundReference?: string | null;
   service: {
     id: string;
     code: string;
@@ -260,6 +278,19 @@ export interface PaymentItem {
   };
 }
 
+/** GET /api/payments/:serviceId/cancel-preview – what cancelling now would cost, from the same rule as the cancel itself. */
+export interface CancelPreview {
+  /** Paise charged (0 = free). */
+  feePaise: number;
+  /** Paise that go back of what was already paid (0 if nothing was paid). */
+  refundPaise: number;
+  amountPaise: number;
+  /** Cancelling is free until this time; null once it has passed. */
+  freeUntil: string | null;
+  /** A plain sentence to show as it is. */
+  message: string;
+}
+
 export interface PayoutItem {
   id: string;
   amountPaise: number;
@@ -267,6 +298,8 @@ export interface PayoutItem {
   paidAt: string | null;
   createdAt: string;
   canMarkPaid: boolean;
+  /** "Waiting for the client's payment" while the client's payment isn't in; otherwise null. */
+  statusNote?: string | null;
   technician: { id: string; name: string };
   service: { id: string; code: string; type: ServiceType; status: ServiceStatus; startAt: string; endAt: string };
 }
@@ -361,7 +394,13 @@ export interface PromotionStatus {
   trainingsTotal: number;
   coTechCompleted: number;
   coTechNeeded: number;
+  /** Plain text for what is still missing – one sentence in all, empty once eligible. */
   reasons: string[];
+  /** `trainingsTotal` counts the training modules switched on now. The next three are additive (older answers lack them). */
+  modulesRemaining?: { id: string; title: string }[];
+  coTechRemaining?: number;
+  /** The least minutes a co-technician visit must last to count. */
+  coTechMinMinutes?: number;
 }
 
 // ─── Dashboard, reports and the activity log (W4) ────────────────────
@@ -405,6 +444,12 @@ export interface ReportSummary {
   inProgressNow: number;
   pendingNow: number;
   stillDue: Money;
+  /** Refunds marked as sent in the range. Absent in older answers. */
+  refundedPaise?: number;
+  /** Money that came in in the range, whatever happened to it later. */
+  grossReceivedPaise?: number;
+  /** grossReceivedPaise − refundedPaise (cancellation fees kept included). */
+  netReceivedPaise?: number;
   days: DayFigures[];
 }
 
@@ -424,6 +469,8 @@ export interface TechnicianReport {
 }
 
 export interface TechnicianReportList {
+  /** True when the API cut the list at its cap (a search narrows it). Absent on older API versions. */
+  truncated?: boolean;
   range: ReportRange;
   generatedAt: string;
   /** How late a start still counts as on time (docs/SPEC.md §12). */
@@ -510,6 +557,27 @@ export interface SchedulingSettings {
   overnightCooldownMinutes: number;
   /** The built-in numbers, for "put back the standard ones". */
   defaults: { minGapMinutes: number; overnightCooldownMinutes: number };
+}
+
+// ─── Pricing (docs/API.md "Pricing settings") ───
+
+export interface PricingSettings {
+  /** Paise per hour, by kind of service (HOUSEHOLD, MEAL_PREP, GARDENING, ELDER_CARE, OTHER). */
+  hourlyRatePaise: Record<string, number>;
+  /** Basis points: 15000 = 1.5×. */
+  overnightMultiplierBp: number;
+  /** Basis points: 7000 = 70%. */
+  techShareBp: number;
+  /** True until an administrator saves: the built-in placeholder numbers are in use. */
+  placeholder: boolean;
+  updatedAt: string | null;
+  /** The built-in numbers, for "Reset to defaults". */
+  defaults: { hourlyRatePaise: Record<string, number>; overnightMultiplierBp: number; techShareBp: number };
+  limits: {
+    ratePaise: { min: number; max: number };
+    overnightMultiplierBp: { min: number; max: number };
+    techShareBp: { min: number; max: number };
+  };
 }
 
 export interface Holiday {

@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { BrandMark } from "@/components/layout/brand-mark";
+import { AuthShell } from "@/components/layout/auth-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SahLoader } from "@/components/common/sah-loader";
 import { loginNotice } from "@/lib/auth/notices";
 import { safeNextPath } from "@/lib/auth/safe-redirect";
 import { homePathFor } from "@/lib/roles";
@@ -18,26 +18,21 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 
 export default function LoginPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="flex min-h-dvh items-center justify-center p-4">
-      <div className="w-full max-w-sm space-y-6">
-        <div className="flex justify-center">
-          <BrandMark className="text-2xl" />
-        </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h1 className="text-lg">Sign in</h1>
-            </CardTitle>
-            <CardDescription>Use the email and password for your S@H account.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Suspense fallback={<FormSkeleton />}>
-              <SignIn searchParams={searchParams} />
-            </Suspense>
-          </CardContent>
-        </Card>
-      </div>
-    </main>
+    <AuthShell>
+      <Card className="shadow-md">
+        <CardHeader>
+          <CardTitle>
+            <h1 className="font-serif text-xl">Sign in to the portal</h1>
+          </CardTitle>
+          <CardDescription>Use the email and password for your S@H account.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Suspense fallback={<FormSkeleton />}>
+            <SignIn searchParams={searchParams} />
+          </Suspense>
+        </CardContent>
+      </Card>
+    </AuthShell>
   );
 }
 
@@ -57,11 +52,5 @@ async function SignIn({ searchParams }: { searchParams: SearchParams }) {
 }
 
 function FormSkeleton() {
-  return (
-    <div className="space-y-5" aria-hidden>
-      <Skeleton className="h-9 w-full" />
-      <Skeleton className="h-9 w-full" />
-      <Skeleton className="h-10 w-full" />
-    </div>
-  );
+  return <SahLoader variant="login" size={88} label="Getting the sign-in ready…" className="min-h-60" />;
 }

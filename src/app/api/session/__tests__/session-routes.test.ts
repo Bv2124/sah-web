@@ -144,11 +144,43 @@ describe("GET /api/session/refresh (the proxy sends people here)", () => {
     expect(setCookies(response)["sah_at"]).toMatch(/Max-Age=0/);
   });
 
-  it("goes to the sign-in page and clears the cookies when the session has ended", async () => {
+  it("doesn't give up on the first 401: it keeps the cookies and sends the browser back once (another request may have renewed the session first)", async () => {
     mockFetch(apiError(401, "UNAUTHENTICATED", "Your session has ended. Please sign in again."));
-    const response = await refreshGet(request("/api/session/refresh?next=%2Fpeople", { cookies: { sah_rt: "old" } }));
+    const response = await refreshGet(request("/api/session/refresh?next=%2Fpeople%3Ftab%3Dx", { cookies: { sah_rt: "old" } }));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("/api/session/refresh?next=%2Fpeople%3Ftab%3Dx&retry=1");
+    expect(setCookies(response)).toEqual({}); // clearing here could wipe the cookies the winning request just set
+  });
+
+  it("on the second try, with the new cookie, signs the person back in", async () => {
+    mockFetch(jsonResponse(authResult()));
+    const response = await refreshGet(request("/api/session/refresh?next=%2Fpeople&retry=1", { cookies: { sah_rt: "renewed-by-the-other-request" } }));
+    expect(response.headers.get("location")).toBe("/people");
+    expect(setCookies(response)["sah_rt"]).toMatch(/refresh-new/);
+  });
+
+  it("goes to the sign-in page and clears the cookies when the session has really ended (a 401 on the retry too)", async () => {
+    mockFetch(apiError(401, "UNAUTHENTICATED", "Your session has ended. Please sign in again."));
+    const response = await refreshGet(request("/api/session/refresh?next=%2Fpeople&retry=1", { cookies: { sah_rt: "old" } }));
     expect(response.headers.get("location")).toBe("/login?next=%2Fpeople&reason=expired");
     expect(setCookies(response)["sah_rt"]).toMatch(/Max-Age=0/);
+  });
+
+  it("refuses to renew for a request another website embedded (an image, a frame), but not for a link followed from elsewhere", async () => {
+    const fetch = mockFetch();
+    const embedded = await refreshGet(
+      request("/api/session/refresh?next=%2Fpeople", { cookies: { sah_rt: "old" }, headers: { "sec-fetch-site": "cross-site", "sec-fetch-mode": "no-cors" } }),
+    );
+    expect(embedded.status).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
+
+    mockFetch(jsonResponse(authResult()));
+    const link = await refreshGet(
+      request("/api/session/refresh?next=%2Fpeople", { cookies: { sah_rt: "old" }, headers: { "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate" } }),
+    );
+    expect(link.headers.get("location")).toBe("/people");
+    const typed = await refreshGet(request("/api/session/refresh?next=%2Fpeople", { cookies: { sah_rt: "old2" }, headers: { "sec-fetch-site": "none" } }));
+    expect(typed.status).toBe(307);
   });
 
   it("clears the cookies for a token the API can't even read (a damaged cookie)", async () => {
@@ -201,10 +233,17 @@ describe("POST /api/session/refresh", () => {
     expect(response.status).toBe(401);
   });
 
-  it("answers 401 and clears the cookies when the session has ended", async () => {
+  it("answers 401 but leaves the cookies alone (another request may have renewed the session first; the next page visit settles it)", async () => {
     mockFetch(apiError(401, "UNAUTHENTICATED", "Ended."));
     const response = await refreshPost(request("/api/session/refresh", { method: "POST", cookies: { sah_rt: "old" } }));
     expect(response.status).toBe(401);
+    expect(setCookies(response)).toEqual({});
+  });
+
+  it("clears the cookies for a turned-off account", async () => {
+    mockFetch(apiError(403, "ACCOUNT_DISABLED", "Turned off."));
+    const response = await refreshPost(request("/api/session/refresh", { method: "POST", cookies: { sah_rt: "old" } }));
+    expect(response.status).toBe(403);
     expect(setCookies(response)["sah_rt"]).toMatch(/Max-Age=0/);
   });
 

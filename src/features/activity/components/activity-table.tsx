@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ListFilter } from "lucide-react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateTimeLong } from "@/lib/format";
 import { labelOf } from "@/lib/labels";
 import { withParams } from "@/lib/url";
@@ -13,6 +13,7 @@ export function ActivityTable({ items, meta }: { items: AuditItem[]; meta: Pick<
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
       <Table>
+        <TableCaption className="sr-only">Activity log, newest first</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>When</TableHead>

@@ -2,6 +2,7 @@ import { RetryButton } from "@/components/common/retry-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { paymentStatusTone, payoutStatusTone, toneFor } from "@/components/common/status-tones";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cancellationLines } from "@/features/payments/money-lines";
 import { MarkCashButton, MarkPayoutPaidButton, MarkRefundedButton } from "@/features/payments/components/payment-buttons";
 import { formatDateTimeLong, formatRupees } from "@/lib/format";
 import { labelOf } from "@/lib/labels";
@@ -55,13 +56,25 @@ export function PaymentCard({
                 </>
               ) : null}
             </dl>
+            {cancellationLines(payment).length > 0 ? (
+              <ul className="space-y-0.5 text-sm font-medium">
+                {cancellationLines(payment).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            ) : null}
             {payment.status === "REFUND_PENDING" ? (
               <p className="text-sm">The service was cancelled after it was paid for. Refund the client, then mark it here.</p>
+            ) : null}
+            {payment.status === "PENDING" && service.status === "CANCELLED" && (payment.cancellationFeePaise ?? 0) > 0 ? (
+              <p className="text-sm">The service was cancelled. The client still owes the cancellation fee shown above.</p>
             ) : null}
             {payment.canMarkCash || payment.canMarkRefunded ? (
               <div className="flex flex-wrap gap-2">
                 {payment.canMarkCash ? <MarkCashButton serviceId={service.id} code={service.code} amountPaise={payment.amountPaise} size="sm" /> : null}
-                {payment.canMarkRefunded ? <MarkRefundedButton serviceId={service.id} code={service.code} amountPaise={payment.amountPaise} size="sm" /> : null}
+                {payment.canMarkRefunded ? (
+                  <MarkRefundedButton serviceId={service.id} code={service.code} amountPaise={payment.refundAmountPaise ?? payment.amountPaise} size="sm" />
+                ) : null}
               </div>
             ) : payment.status === "PENDING" && service.paymentMode === "PAY_AFTER" && service.status !== "COMPLETED" && service.status !== "CANCELLED" ? (
               <p className="text-sm text-muted-foreground">The client pays once the service is completed.</p>
@@ -93,11 +106,19 @@ export function PaymentCard({
                       {formatRupees(payout.amountPaise)} to {payout.technician.name}
                     </p>
                     <p className="text-sm text-muted-foreground">{payout.paidAt ? `Paid ${formatDateTimeLong(payout.paidAt)}` : `Since ${formatDateTimeLong(payout.createdAt)}`}</p>
+                    {payout.statusNote ? <p className="text-sm font-medium">{payout.statusNote}</p> : null}
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge label={labelOf(meta.payoutStatuses, payout.status)} tone={toneFor(payoutStatusTone, payout.status)} />
-                    {payout.canMarkPaid ? (
-                      <MarkPayoutPaidButton payoutId={payout.id} technician={payout.technician.name} code={service.code} amountPaise={payout.amountPaise} size="sm" />
+                    {payout.status === "PENDING" ? (
+                      <MarkPayoutPaidButton
+                        payoutId={payout.id}
+                        technician={payout.technician.name}
+                        code={service.code}
+                        amountPaise={payout.amountPaise}
+                        size="sm"
+                        disabled={!payout.canMarkPaid}
+                      />
                     ) : null}
                   </div>
                 </li>

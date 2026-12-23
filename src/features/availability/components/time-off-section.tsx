@@ -55,9 +55,8 @@ export function TimeOffSection({ personId, personName, timeOff }: { personId: st
               </span>
               <ConfirmDialog
                 trigger={
-                  <Button type="button" variant="ghost" size="sm">
+                  <Button type="button" variant="ghost" size="sm" aria-label={`Remove time off ${formatRange(item.startAt, item.endAt)}`}>
                     Remove
-                    <span className="sr-only"> time off {formatRange(item.startAt, item.endAt)}</span>
                   </Button>
                 }
                 title="Remove this time off?"

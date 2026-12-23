@@ -61,7 +61,13 @@ describe("bulk actions", () => {
 
   it("lists active technicians by name", async () => {
     api.apiGet.mockResolvedValue({ items: [{ id: "t1", name: "Asha", email: "a@x", phone: "1" }], nextCursor: null });
-    expect(await activeTechniciansAction()).toEqual({ ok: true, data: [{ id: "t1", name: "Asha" }] });
-    expect(api.apiGet).toHaveBeenCalledWith("/users", { role: "TECHNICIAN", isActive: true, limit: 100 });
+    expect(await activeTechniciansAction()).toEqual({ ok: true, data: { people: [{ id: "t1", name: "Asha" }], truncated: false } });
+    expect(api.apiGet).toHaveBeenCalledWith("/users", { role: "TECHNICIAN", isActive: true, q: undefined, limit: 100 });
+  });
+
+  it("searches active technicians by name, and says when the list is cut at 100", async () => {
+    api.apiGet.mockResolvedValue({ items: [{ id: "t1", name: "Asha" }], nextCursor: "more" });
+    expect(await activeTechniciansAction(" ash ")).toEqual({ ok: true, data: { people: [{ id: "t1", name: "Asha" }], truncated: true } });
+    expect(api.apiGet).toHaveBeenCalledWith("/users", { role: "TECHNICIAN", isActive: true, q: "ash", limit: 100 });
   });
 });

@@ -12,10 +12,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action";
+import { cappedNote } from "@/lib/paging";
 import { useAction } from "@/lib/use-action";
 import type { BulkResult, Meta } from "@/types/api";
 import { activeTechniciansAction, applyBulkAction, checkBulkAction } from "../actions";
 import { bookingWindowHint } from "../booking";
+import { PEOPLE_LIST_LIMIT } from "../people";
 import { BULK_KINDS, appliedSummary, blockedItems, blockedLine, toBulkChange, type BulkFormValues, type BulkKind, type TimesMode } from "../bulk";
 
 type Step =
@@ -57,6 +59,9 @@ export function BulkChangeDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [technicians, setTechnicians] = useState<{ id: string; name: string }[] | null>(null);
+  /** The technician list is the first 100 A–Z; a search narrows it. */
+  const [technicianSearch, setTechnicianSearch] = useState("");
+  const [techniciansCapped, setTechniciansCapped] = useState(false);
   const { run, pending } = useAction();
 
   const set = (patch: Partial<BulkFormValues>) => setValues((current) => ({ ...current, ...patch }));
@@ -105,21 +110,29 @@ export function BulkChangeDialog({
     setProblem(Object.keys(fields).length > 0 ? null : result.error.message);
   }
 
-  // Assigning: load the technicians when the dialog opens.
+  // Assigning: load the technicians when the dialog opens, and again (after a pause in typing) for what is searched.
   useEffect(() => {
     if (kind !== "assign") return;
     let active = true;
-    activeTechniciansAction()
-      .then((result) => {
-        if (!active) return;
-        if (result.ok) setTechnicians(result.data);
-        else setProblem(result.error.message);
-      })
-      .catch(() => active && setProblem("We couldn't load the technicians. Please try again."));
+    const timer = setTimeout(
+      () => {
+        activeTechniciansAction(technicianSearch)
+          .then((result) => {
+            if (!active) return;
+            if (result.ok) {
+              setTechnicians(result.data.people);
+              setTechniciansCapped(result.data.truncated);
+            } else setProblem(result.error.message);
+          })
+          .catch(() => active && setProblem("We couldn't load the technicians. Please try again."));
+      },
+      technicianSearch === "" ? 0 : 300,
+    );
     return () => {
       active = false;
+      clearTimeout(timer);
     };
-  }, [kind]);
+  }, [kind, technicianSearch]);
 
   return (
     <Dialog open onOpenChange={(next) => !next && !pending && onClose()}>
@@ -148,6 +161,19 @@ export function BulkChangeDialog({
 
             {kind === "assign" ? (
               <Field name="userId" label="Technician" error={errors["userId"]} hint="Each service's own time is checked: someone busy at one of them is listed before anything changes.">
+                <Input
+                  type="search"
+                  aria-label="Search technicians by name"
+                  placeholder="Search by name"
+                  autoComplete="off"
+                  maxLength={80}
+                  className="mb-2"
+                  value={technicianSearch}
+                  onChange={(event) => setTechnicianSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.preventDefault();
+                  }}
+                />
                 <NativeSelect
                   {...describedBy("userId", { hint: true, error: errors["userId"] })}
                   value={values.userId ?? ""}
@@ -161,6 +187,15 @@ export function BulkChangeDialog({
                     </option>
                   ))}
                 </NativeSelect>
+                {techniciansCapped ? (
+                  <p role="status" className="mt-1.5 text-sm text-muted-foreground">
+                    {cappedNote(PEOPLE_LIST_LIMIT, "technicians")}
+                  </p>
+                ) : technicians !== null && technicians.length === 0 ? (
+                  <p role="status" className="mt-1.5 text-sm text-muted-foreground">
+                    No active technician matches.
+                  </p>
+                ) : null}
               </Field>
             ) : null}
 
@@ -180,6 +215,7 @@ export function BulkChangeDialog({
                     ))}
                   </NativeSelect>
                 </Field>
+                <p className="text-sm text-muted-foreground">Cancelling several services here never charges a cancellation fee. To charge one, cancel that service on its own page.</p>
                 <Field name="cancelNote" label={reason?.noteRequired ? "Note" : "Note (optional)"} error={errors["cancelNote"]}>
                   <Textarea
                     rows={3}

@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RotateCw } from "lucide-react";
+import { SahLoaderImage } from "@/components/common/sah-loader";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -14,7 +15,7 @@ export function RetryButton({ size = "default", label = "Try again" }: { size?: 
   const [pending, startTransition] = useTransition();
   return (
     <Button type="button" variant="outline" size={size} disabled={pending} onClick={() => startTransition(() => router.refresh())}>
-      <RotateCw aria-hidden className={pending ? "animate-spin" : undefined} />
+      {pending ? <SahLoaderImage size={20} /> : <RotateCw aria-hidden />}
       {pending ? "Trying again…" : label}
     </Button>
   );

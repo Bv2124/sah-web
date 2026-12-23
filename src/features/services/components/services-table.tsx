@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatRange, formatRupees } from "@/lib/format";
 import { labelOf } from "@/lib/labels";
 import type { Meta, ServiceListItem } from "@/types/api";
@@ -84,6 +84,7 @@ export function ServicesTable({ items, meta }: { items: ServiceListItem[]; meta:
 
       <div className="overflow-x-auto rounded-xl border bg-card">
         <Table>
+          <TableCaption className="sr-only">Services</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead className="w-10">
@@ -130,7 +131,7 @@ export function ServicesTable({ items, meta }: { items: ServiceListItem[]; meta:
                   <StatusBadge label={labelOf(meta.serviceStatuses, service.status)} tone={toneFor(serviceStatusTone, service.status)} />
                 </TableCell>
                 <TableCell className="whitespace-nowrap">
-                  <div>{formatRupees(service.amountPaise)}</div>
+                  {service.amountPaise !== null ? <div>{formatRupees(service.amountPaise)}</div> : null}
                   {service.paymentStatus ? (
                     <StatusBadge label={labelOf(meta.paymentStatuses, service.paymentStatus)} tone={toneFor(paymentStatusTone, service.paymentStatus)} />
                   ) : null}

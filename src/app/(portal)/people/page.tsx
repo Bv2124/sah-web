@@ -9,7 +9,7 @@ import { LinkTabs } from "@/components/common/link-tabs";
 import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DownloadMenu } from "@/features/downloads/components/download-menu";
 import { PeopleFilters } from "@/features/people/components/people-filters";
 import { PEOPLE_TABS, apiQueryFor, parsePeopleQuery, tabsFor, type PeopleQuery } from "@/features/people/query";
@@ -85,6 +85,7 @@ async function Results({ query, tabLabel }: { query: PeopleQuery; tabLabel: stri
     <>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <Table>
+          <TableCaption className="sr-only">People</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>

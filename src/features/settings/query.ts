@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isAdmin } from "@/lib/roles";
+import type { Role } from "@/types/api";
 import { firstParam } from "@/lib/query-params";
 import { withParams } from "@/lib/url";
 
@@ -11,13 +13,14 @@ export const SETTINGS_TABS = [
   { key: "regions", label: "Regions" },
   { key: "coordinators", label: "Coordinators" },
   { key: "scheduling", label: "Scheduling" },
+  { key: "pricing", label: "Pricing" },
   { key: "holidays", label: "Holidays" },
 ] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["key"];
 
 const schema = z.object({
-  tab: z.enum(["regions", "coordinators", "scheduling", "holidays"]).catch("regions"),
+  tab: z.enum(["regions", "coordinators", "scheduling", "pricing", "holidays"]).catch("regions"),
   /** "?add=1" on the Coordinators tab opens the "Add coordinator" form. */
   add: z
     .literal("1")
@@ -26,7 +29,14 @@ const schema = z.object({
     .transform((value) => value === "1"),
 });
 
-export function parseSettingsQuery(params: Record<string, string | string[] | undefined>): { tab: SettingsTab; adding: boolean } {
+/** Administrators change every section; coordinators may only read the prices (Pricing), so that is all they are offered. */
+export const settingsTabsFor = (role: Role) => (isAdmin(role) ? SETTINGS_TABS : SETTINGS_TABS.filter((tab) => tab.key === "pricing"));
+
+export function parseSettingsQuery(
+  params: Record<string, string | string[] | undefined>,
+  role: Role = "ADMIN",
+): { tab: SettingsTab; adding: boolean } {
+  if (!isAdmin(role)) return { tab: "pricing", adding: false };
   const parsed = schema.parse({ tab: firstParam(params["tab"]), add: firstParam(params["add"]) });
   return { tab: parsed.tab, adding: parsed.tab === "coordinators" && parsed.add };
 }

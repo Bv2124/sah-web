@@ -7,10 +7,10 @@ const params = (values: Record<string, string>) => new URLSearchParams(values);
 describe("the Download menu's formats", () => {
   it("offers five, in menu order, each with a short line on what it is good for", () => {
     expect(DOWNLOAD_FORMATS.map((format) => [format.key, format.label, format.hint])).toEqual([
-      ["csv", "CSV", "Every row – opens in Excel or Google Sheets"],
-      ["xlsx", "Excel", "Every row – dates and amounts ready to sort"],
-      ["pdf", "PDF", "Up to 5,000 rows – ready to share or print"],
-      ["docx", "Word", "Up to 5,000 rows – add notes before sharing"],
+      ["csv", "CSV", "Up to 2,50,000 rows – opens in Excel or Google Sheets"],
+      ["xlsx", "Excel", "Up to 2,50,000 rows – dates and amounts ready to sort"],
+      ["pdf", "PDF", "Up to 1,000 rows – ready to share or print"],
+      ["docx", "Word", "Up to 1,000 rows – add notes before sharing"],
       ["png", "Image (PNG)", "First 50 rows – for sharing in chat"],
     ]);
   });
