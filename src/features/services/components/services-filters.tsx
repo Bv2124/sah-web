@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { NativeSelect } from "@/components/common/native-select";
@@ -30,7 +31,7 @@ export async function ServicesFilters({ query, regions }: { query: ServicesQuery
   const technician = await chosenPerson(query.technician);
 
   return (
-    <form action="/services" method="get" role="search" className="mb-4 flex flex-wrap items-end gap-3">
+    <Form key={JSON.stringify(query)} action="/services" role="search" className="mb-4 flex flex-wrap items-end gap-3">
       {query.tab !== "upcoming" ? <input type="hidden" name="tab" value={query.tab} /> : null}
       <div className="min-w-56 flex-1 space-y-1.5 sm:max-w-xs">
         <Label htmlFor="services-q">Search</Label>
@@ -73,6 +74,6 @@ export async function ServicesFilters({ query, regions }: { query: ServicesQuery
           <Link href={withParams("/services", { tab: query.tab === "upcoming" ? null : query.tab })}>Clear</Link>
         </Button>
       ) : null}
-    </form>
+    </Form>
   );
 }

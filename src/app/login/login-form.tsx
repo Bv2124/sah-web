@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
@@ -30,8 +30,19 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string | n
     register,
     handleSubmit,
     setError,
+    resetField,
     formState: { errors, isSubmitting },
   } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
+
+  // The page is kept, hidden, after leaving it: coming back must not show the old loader or password.
+  useLayoutEffect(
+    () => () => {
+      setLeaving(false);
+      setFormError(null);
+      resetField("password");
+    },
+    [resetField],
+  );
 
   async function onSubmit(values: Values) {
     setFormError(null);

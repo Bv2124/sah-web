@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -58,7 +58,7 @@ export function ServiceForm({ meta, initialClient }: { meta: BookingMeta; initia
   const router = useRouter();
   const { run, pending } = useAction();
   /** One key per form, kept for every retry until the booking succeeds, and a lock once it has (idempotency.ts). */
-  const { keyForBooking, isLocked, markBooked, booked } = useBookingGuard();
+  const { keyForBooking, isLocked, markBooked, booked, startAgain } = useBookingGuard();
   const [client, setClient] = useState<ClientOption | null>(initialClient);
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [quote, setQuote] = useState<{ key: string; result: QuoteResult } | null>(null);
@@ -73,6 +73,7 @@ export function ServiceForm({ meta, initialClient }: { meta: BookingMeta; initia
     getValues,
     trigger,
     clearErrors,
+    reset,
     formState: { errors },
   } = useForm<ServiceFormInput, unknown, ServiceFormValues>({
     resolver: zodResolver(serviceFormSchema),
@@ -94,6 +95,19 @@ export function ServiceForm({ meta, initialClient }: { meta: BookingMeta; initia
       extensionApproved: false,
     },
   });
+
+  // After a booking the page is left but kept, hidden: coming back must give an empty form that can book again.
+  // (An unfinished form is left as it was.)
+  useLayoutEffect(
+    () => () => {
+      if (!isLocked()) return;
+      startAgain();
+      reset();
+      setClient(initialClient);
+      setQuote(null);
+    },
+    [isLocked, startAgain, reset, initialClient],
+  );
 
   const watched = useWatch({ control });
   const point = pointFrom(watched.lat, watched.lng);

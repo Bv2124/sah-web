@@ -13,7 +13,7 @@ const PUBLIC_PATHS = [
   /^\/forgot-password$/,
   /^\/reset-password$/,
   /^\/api\/health$/,
-  /^\/api\/session\/(?:login|logout|refresh|forgot-password|reset-password)$/,
+  /^\/api\/session\/(?:login|logout|refresh|forgot-password|reset-password|change-password)$/,
 ];
 
 const isPublic = (pathname: string) => PUBLIC_PATHS.some((pattern) => pattern.test(pathname));

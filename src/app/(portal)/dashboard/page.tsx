@@ -1,3 +1,4 @@
+import Form from "next/form";
 import { Suspense, cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -124,7 +125,7 @@ async function RangeSection({ query }: { query: DashboardQuery }) {
 /** A GET form beside the table: the dates stay, the name narrows. Plain HTML, so it works before any script loads. */
 function TechnicianSearch({ query, search }: { query: DashboardQuery; search: string | undefined }) {
   return (
-    <form action="/dashboard" method="get" role="search" aria-label="Find a technician" className="flex flex-wrap items-end gap-3">
+    <Form key={JSON.stringify([query, search])} action="/dashboard" role="search" aria-label="Find a technician" className="flex flex-wrap items-end gap-3">
       {query.preset ? (
         <input type="hidden" name="range" value={query.preset} />
       ) : (
@@ -145,7 +146,7 @@ function TechnicianSearch({ query, search }: { query: DashboardQuery; search: st
           <Link href={presetOrDatesHref(query)}>Clear</Link>
         </Button>
       ) : null}
-    </form>
+    </Form>
   );
 }
 

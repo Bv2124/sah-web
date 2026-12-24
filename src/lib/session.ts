@@ -29,6 +29,8 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
 export async function requireUser(): Promise<User> {
   const user = await getCurrentUser();
   if (!user) redirect(loginUrl({ next: await currentPath() }));
+  // Still on the temporary password: the API answers nothing else until they choose their own.
+  if (user.mustChangePassword) redirect("/change-password");
   return user;
 }
 

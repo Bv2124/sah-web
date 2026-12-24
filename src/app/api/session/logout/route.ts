@@ -20,18 +20,25 @@ export async function POST(request: NextRequest) {
     try {
       let access = request.cookies.get(ACCESS_COOKIE)?.value;
       let refresh = refreshToken;
-      // The API wants a signed-in caller to end a session; trade in the refresh token first if the access one has lapsed.
+      // Trade in the refresh token first if the access one has lapsed. If that fails, carry on: the API accepts the
+      // refresh token on its own as proof for ending its session.
       if (!access || !isTokenUsable(access, Date.now(), 0)) {
-        const renewed = await rotateSession(refreshToken, { headers: clientHeaders(request) });
-        access = renewed.accessToken;
-        refresh = renewed.refreshToken;
+        try {
+          const renewed = await rotateSession(refreshToken, { headers: clientHeaders(request) });
+          access = renewed.accessToken;
+          refresh = renewed.refreshToken;
+        } catch {
+          access = undefined;
+        }
       }
-      await callApi("/auth/logout", {
-        method: "POST",
-        token: access,
-        body: { refreshToken: refresh },
-        headers: clientHeaders(request),
-      });
+      const end = () =>
+        callApi("/auth/logout", {
+          method: "POST",
+          token: access,
+          body: { refreshToken: refresh },
+          headers: clientHeaders(request),
+        });
+      await end().catch(end); // one more try after a passing failure
     } catch {
       // Best effort: the cookies are cleared below either way, and an unused session expires on its own (72 hours).
     }

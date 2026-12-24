@@ -1,3 +1,4 @@
+import Form from "next/form";
 import { LinkTabs } from "@/components/common/link-tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,7 @@ export function RangePicker({ query }: { query: DashboardQuery }) {
         tabs={RANGE_PRESETS.map((preset) => ({ label: preset.label, href: presetHref(preset.key), current: query.preset === preset.key }))}
       />
       {/* Keyed by the range, so the boxes show the new dates after a preset is picked (a kept form would show the old ones). */}
-      <form key={`${from}:${to}`} action="/dashboard" method="get" aria-label="Choose dates" className="mb-4 flex flex-wrap items-end gap-3">
+      <Form key={`${from}:${to}`} action="/dashboard" aria-label="Choose dates" className="mb-4 flex flex-wrap items-end gap-3">
         <div className="w-40 space-y-1.5">
           <Label htmlFor="dashboard-from">From</Label>
           <Input id="dashboard-from" name="from" type="date" defaultValue={from} required />
@@ -30,7 +31,7 @@ export function RangePicker({ query }: { query: DashboardQuery }) {
         <Button type="submit" variant="outline">
           Show
         </Button>
-      </form>
+      </Form>
     </div>
   );
 }

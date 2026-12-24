@@ -1,3 +1,4 @@
+import Form from "next/form";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -50,7 +51,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           current: tab.key === query.tab,
         }))}
       />
-      <form action="/requests" method="get" className="mb-4 flex flex-wrap items-end gap-3">
+      <Form key={JSON.stringify(query)} action="/requests" className="mb-4 flex flex-wrap items-end gap-3">
         {query.tab !== "waiting" ? <input type="hidden" name="tab" value={query.tab} /> : null}
         <div className="w-60 space-y-1.5">
           <Label htmlFor="requests-type">Kind of request</Label>
@@ -64,7 +65,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           </NativeSelect>
         </div>
         <Button type="submit">Show</Button>
-      </form>
+      </Form>
       <Suspense key={JSON.stringify(query)} fallback={<TableSkeleton label="Loading requests" />}>
         <Results query={query} meta={meta} />
       </Suspense>

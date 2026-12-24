@@ -27,6 +27,7 @@ describe("proxy", () => {
     "/api/session/refresh",
     "/api/session/forgot-password",
     "/api/session/reset-password",
+    "/api/session/change-password",
   ])(
     "lets anyone reach %s",
     (path) => {

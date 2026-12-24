@@ -5,6 +5,7 @@ import { callApi, openApiDownload, type CallOptions, type QueryValue } from "./a
 import { isApiError } from "./api-error";
 import { ACCESS_COOKIE, PATH_HEADER } from "./auth/constants";
 import { loginUrl } from "./auth/urls";
+import { portalHeaders } from "./portal-headers";
 
 /** The signed-in person's access token, or undefined when there is none. */
 export async function accessToken(): Promise<string | undefined> {
@@ -31,7 +32,8 @@ export type ApiFetchOptions = Omit<CallOptions, "token"> & {
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { onUnauthenticated = "redirect", ...call } = options;
   try {
-    return await callApi<T>(path, { ...call, token: await accessToken() });
+    const visitor = portalHeaders((await headers()).get("x-forwarded-for"));
+    return await callApi<T>(path, { ...call, headers: { ...call.headers, ...visitor }, token: await accessToken() });
   } catch (error) {
     if (isApiError(error) && error.status === 401 && onUnauthenticated === "redirect") {
       redirect(loginUrl({ next: await currentPath(), reason: "expired" }));
@@ -63,7 +65,12 @@ export async function apiDownload(
   options: { query?: Record<string, QueryValue>; signal?: AbortSignal; returnTo?: string },
 ): Promise<Response> {
   try {
-    return await openApiDownload(path, { query: options.query, signal: options.signal, token: await accessToken() });
+    return await openApiDownload(path, {
+      query: options.query,
+      signal: options.signal,
+      headers: portalHeaders((await headers()).get("x-forwarded-for")),
+      token: await accessToken(),
+    });
   } catch (error) {
     if (isApiError(error) && error.status === 401 && options.returnTo !== undefined) {
       redirect(loginUrl({ next: options.returnTo, reason: "expired" }));

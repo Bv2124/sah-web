@@ -75,6 +75,7 @@ export interface DownloadOptions {
   timeoutMs?: number;
   /** Stops the call when this signal fires – pass the browser's request, so a cancelled download stops the API's work too. */
   signal?: AbortSignal;
+  headers?: Record<string, string>;
 }
 
 const DOWNLOAD_TIMEOUT_MS = 15_000;
@@ -97,7 +98,11 @@ export async function openApiDownload(path: string, options: DownloadOptions = {
   try {
     response = await fetch(url, {
       method: "GET",
-      headers: { Accept: "text/csv, application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: {
+        Accept: "text/csv, application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...options.headers,
+      },
       cache: "no-store",
       signal: controller.signal,
     });

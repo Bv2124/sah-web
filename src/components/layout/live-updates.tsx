@@ -29,7 +29,15 @@ export function LiveUpdates() {
     let lastActivityAt = Date.now();
     let lastActivityNoted = 0;
 
+    /** A push arrived while the tab was hidden: refresh once when it is looked at again. */
+    let missed = false;
+
     const refreshNow = () => {
+      if (document.visibilityState !== "visible") {
+        missed = true;
+        return;
+      }
+      missed = false;
       lastRefreshAt = Date.now();
       router.refresh();
     };
@@ -73,7 +81,7 @@ export function LiveUpdates() {
       if (wasIdle && shouldPoll({ ...state(), now })) refreshSoon();
     };
     const onVisibility = () => {
-      if (document.visibilityState === "visible" && shouldPoll(state())) refreshSoon();
+      if (document.visibilityState === "visible" && (missed || shouldPoll(state()))) refreshSoon();
     };
     for (const name of ACTIVITY_EVENTS) window.addEventListener(name, noteActivity, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);

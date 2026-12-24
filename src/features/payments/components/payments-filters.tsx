@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { NativeSelect } from "@/components/common/native-select";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ export function PaymentsFilters({ query, meta }: { query: PaymentsQuery; meta: P
   const payments = query.view === "payments";
   const statuses = payments ? meta.paymentStatuses : meta.payoutStatuses;
   return (
-    <form action="/payments" method="get" role="search" className="mb-4 flex flex-wrap items-end gap-3">
+    <Form key={JSON.stringify(query)} action="/payments" role="search" className="mb-4 flex flex-wrap items-end gap-3">
       {payments ? null : <input type="hidden" name="view" value={query.view} />}
       <div className="min-w-56 flex-1 space-y-1.5 sm:max-w-xs">
         <Label htmlFor="payments-q">Search</Label>
@@ -63,6 +64,6 @@ export function PaymentsFilters({ query, meta }: { query: PaymentsQuery; meta: P
           <Link href={withParams("/payments", { view: payments ? null : query.view })}>Clear</Link>
         </Button>
       ) : null}
-    </form>
+    </Form>
   );
 }

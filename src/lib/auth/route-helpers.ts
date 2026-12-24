@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { ApiError } from "../api-error";
+import { portalHeaders } from "../portal-headers";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -57,5 +58,5 @@ export function clientHeaders(request: NextRequest): Record<string, string> {
   if (forwarded) headers["X-Forwarded-For"] = forwarded;
   const agent = request.headers.get("user-agent");
   if (agent) headers["User-Agent"] = agent;
-  return headers;
+  return { ...headers, ...portalHeaders(forwarded) };
 }

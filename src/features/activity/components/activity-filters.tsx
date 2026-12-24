@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { NativeSelect } from "@/components/common/native-select";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { isFiltered, type ActivityQuery } from "../query";
  */
 export function ActivityFilters({ query, meta }: { query: ActivityQuery; meta: Pick<Meta, "auditActions" | "auditEntityTypes"> }) {
   return (
-    <form action="/activity" method="get" role="search" className="mb-4 flex flex-wrap items-end gap-3">
+    <Form key={JSON.stringify(query)} action="/activity" role="search" className="mb-4 flex flex-wrap items-end gap-3">
       {query.actorId ? <input type="hidden" name="actorId" value={query.actorId} /> : null}
       {query.entityId ? <input type="hidden" name="entityId" value={query.entityId} /> : null}
       <div className="w-64 space-y-1.5">
@@ -51,6 +52,6 @@ export function ActivityFilters({ query, meta }: { query: ActivityQuery; meta: P
           <Link href="/activity">Clear</Link>
         </Button>
       ) : null}
-    </form>
+    </Form>
   );
 }

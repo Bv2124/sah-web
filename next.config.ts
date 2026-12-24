@@ -15,7 +15,11 @@ const nextConfig: NextConfig = {
   // `BUILD_STANDALONE=true npm run build` produces a self-contained server (.next/standalone) for containers.
   output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
   async headers() {
-    return [{ source: "/:path*", headers }];
+    return [
+      { source: "/:path*", headers },
+      // The loading animations never change under the same name (rename them if they do).
+      { source: "/loaders/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
+    ];
   },
   turbopack: {
     rules: {

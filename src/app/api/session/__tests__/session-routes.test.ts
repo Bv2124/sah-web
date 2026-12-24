@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { API, apiError, authResult, fakeJwt, jsonResponse, mockFetch, person, request, sentToApi, setCookies } from "../../../../../tests/helpers";
 import { forgetRotations } from "@/lib/auth/rotate";
+import { POST as changePassword } from "../change-password/route";
 import { POST as login } from "../login/route";
 import { POST as logout } from "../logout/route";
 import { GET as refreshGet, POST as refreshPost } from "../refresh/route";
@@ -333,5 +334,44 @@ describe("POST /api/session/socket-token", () => {
   it("refuses a request that another website made", async () => {
     const response = await socketToken(request("/api/session/socket-token", { method: "POST", cookies: { sah_at: fakeJwt(600) }, headers: { "sec-fetch-site": "cross-site" } }));
     expect(response.status).toBe(403);
+  });
+});
+
+describe("signing out when renewal fails", () => {
+  it("still ends the session at the API with the refresh token", async () => {
+    const fetch = mockFetch(apiError(429, "RATE_LIMITED", "Wait."), jsonResponse({ ok: true }));
+    const response = await logout(request("/api/session/logout", { method: "POST", cookies: { sah_rt: "my-refresh" } }));
+    expect(response.status).toBe(303);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(String(fetch.mock.calls[1]![0])).toBe(`${API}/api/auth/logout`);
+    expect(JSON.parse(String(fetch.mock.calls[1]![1]!.body))).toEqual({ refreshToken: "my-refresh" });
+  });
+});
+
+describe("POST /api/session/change-password", () => {
+  const passwords = { currentPassword: "temporary-pass-1", newPassword: "chosen-pass-2" };
+
+  it("holds someone on a temporary password to the change screen at sign-in", async () => {
+    mockFetch(jsonResponse(authResult({ user: person({ mustChangePassword: true }) })));
+    const response = await login(request("/api/session/login", { method: "POST", body: { ...credentials, next: "/services" } }));
+    expect(((await response.json()) as { redirectTo: string }).redirectTo).toBe("/change-password");
+  });
+
+  it("sends both passwords with this session's tokens", async () => {
+    const fetch = mockFetch(jsonResponse({ ok: true }));
+    const access = fakeJwt(600);
+    const response = await changePassword(
+      request("/api/session/change-password", { method: "POST", body: passwords, cookies: { sah_at: access, sah_rt: "refresh-old" } }),
+    );
+    expect(response.status).toBe(200);
+    expect(sentToApi(fetch).body).toEqual({ ...passwords, refreshToken: "refresh-old" });
+    expect(sentToApi(fetch).headers.get("authorization")).toBe(`Bearer ${access}`);
+  });
+
+  it("asks for a fresh sign-in without a session, without calling the API", async () => {
+    const fetch = mockFetch();
+    const response = await changePassword(request("/api/session/change-password", { method: "POST", body: passwords }));
+    expect(response.status).toBe(401);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

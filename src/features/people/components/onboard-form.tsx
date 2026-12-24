@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, Copy, KeyRound } from "lucide-react";
@@ -50,6 +50,15 @@ export function OnboardForm({
     defaultValues: { name: "", email: "", phone: "", regionId: "", role: fixedRole ?? "TRAINEE" },
   });
   const role = useWatch({ control, name: "role" });
+
+  // Next keeps a page you leave hidden rather than removing it, so the "shown once" password is dropped on leaving.
+  useLayoutEffect(
+    () => () => {
+      setCreated(null);
+      reset();
+    },
+    [reset],
+  );
 
   async function onSubmit(values: OnboardValues) {
     setFormMessage(null);

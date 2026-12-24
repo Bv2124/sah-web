@@ -23,5 +23,12 @@ export function useBookingGuard() {
     setBooked(true);
   }, []);
 
-  return { keyForBooking, isLocked, markBooked, booked };
+  /** Ready for the next booking: a new key and no lock. */
+  const startAgain = useCallback((): void => {
+    key.current = null;
+    done.current = false;
+    setBooked(false);
+  }, []);
+
+  return { keyForBooking, isLocked, markBooked, booked, startAgain };
 }

@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
 
   const response = noStoreJson({
     user: result.user,
-    redirectTo: safeNextPath(parsed.data.next, homePathFor(result.user.role)),
+    redirectTo: result.user.mustChangePassword ? "/change-password" : safeNextPath(parsed.data.next, homePathFor(result.user.role)),
   });
   setSessionCookies(response, result);
   return response;

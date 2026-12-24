@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { NativeSelect } from "@/components/common/native-select";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { SETTINGS_PATH, settingsHref } from "../query";
 export function CoordinatorFilters({ query }: { query: PeopleQuery }) {
   const filtered = Boolean(query.q || query.status !== "all");
   return (
-    <form action={SETTINGS_PATH} method="get" role="search" className="mb-4 flex flex-wrap items-end gap-3">
+    <Form key={JSON.stringify(query)} action={SETTINGS_PATH} role="search" className="mb-4 flex flex-wrap items-end gap-3">
       <input type="hidden" name="tab" value="coordinators" />
       <div className="min-w-56 flex-1 space-y-1.5 sm:max-w-sm">
         <Label htmlFor="coordinators-q">Search</Label>
@@ -33,6 +34,6 @@ export function CoordinatorFilters({ query }: { query: PeopleQuery }) {
           <Link href={settingsHref("coordinators")}>Clear</Link>
         </Button>
       ) : null}
-    </form>
+    </Form>
   );
 }
